@@ -31,7 +31,7 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
 > | 🐧 | **Ready-to-run Linux builds** — one-file AppImage, Flatpak, and an Arch/AUR package, plus the native Qt launcher (upstream ships source only — no Linux binary in any release) | the whole platform |
 > | 🧹 | **Linux-only source** — every Windows-only file and `#ifdef _WIN32` branch is stripped from the team's code before it is merged (281 files, ~101,000 lines at the switch), [proven](../packaging/linux-only/README.md) not to change what Linux compiles; a guard workflow keeps it from coming back | the whole tree |
 > | 🧮 | **64-bit & Windows-assumption fixes** — the game was written for 32-bit Windows: level-script argument slots, the software rasteriser's carries (creature shadows), signed game-turn arithmetic, movie-recorder and high-score file layouts, campaign progress and save titles written by earlier Linux builds, the light table in saved games, 64-bit config flags (the hand's), a network timeout; plus mod files in any letter case, `\` paths, Korean code page 949, an API-server SIGPIPE | ~20 fixes |
-> | 🛡️ | **Correctness & security hardening** — a multi-agent Linux audit (out-of-bounds writes from crafted maps/mods, union byte-aliasing, format-string bugs) plus a standing sanitizer pass (AddressSanitizer and UndefinedBehaviorSanitizer) that found six memory faults upstream has shipped since as far back as 2008, static analysis and valgrind runs (a heap overflow in map-script fills, mods that froze the game, a leak on every level start), map scripts that read files but cannot change them, run bytecode or call native code, and chat and replays that can no longer act on your machine | ~60 fixes |
+> | 🛡️ | **Correctness & security hardening** — a multi-agent Linux audit (out-of-bounds writes from crafted maps/mods, union byte-aliasing, format-string bugs) plus a standing sanitizer pass (AddressSanitizer and UndefinedBehaviorSanitizer) that found six memory faults upstream has shipped since as far back as 2008, static analysis and valgrind runs (a heap overflow in map-script fills, mods that froze the game, a leak on every level start), map scripts that read files but cannot change them, run bytecode or call native code, script commands that wrote outside their tables for a wildcard or misspelt creature name, and chat and replays that can no longer act on your machine | ~60 fixes |
 > | 🎮 | **Gameplay bugs found in players' games** — workers quitting a room they cross or step off, endless scavenger re-enrolment, imps and the computer repeating trips that cannot succeed, trap-crate and hatchery counts, rebirth, doors, explosions, abyss kills, the Call to Arms charge bar, script commands that missed the creatures already on the map, replays that fell a turn behind after a save, creatures choosing steps from leftover memory, saves on levels that bring their own config files, and treasure rooms with modded gold settings | ~30 fixes |
 > | 💥 | **Crash fixes** — ultrawide creature-possession, UTF-8 fonts, campaign scripts, clean exit, case-sensitive audio, the startup error dialog without libXrandr, Lua errors that closed the game, Lua's shutdown at a level change, Must Obey in a game saved by an earlier version, the creature-list corruption **root-fixed** | ~10 fixes |
 > | ⚡ | **Performance** — frame pacing matched to your monitor, cached parchment map view, per-turn CPU busy-spin, sprite/text blit, GUI hot paths, cached instant-load Workshop | 8 wins |
@@ -40,7 +40,7 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
 > | 🧰 | **Launcher & tooling** — in-launcher Workshop browser + Installed manager, Mod Manager, Play ▾ menu, built-in updater with **separate stable and alpha channels**, side-by-side log viewer, the last five game logs kept, your own notes in `keeperfx.cfg` kept, a Replays window that finds the replays, crash reports that stay on your computer, saves backed up before an update, music download + recovery, single-instance lock, weekly sync bot, a weekly Arch library watch, a daily check for the team's later fixes to anything taken early | 17+ items |
 >
 > <sub>Count it yourself: `git log --oneline --no-merges --invert-grep --grep='^Linux-Snapshot-Of:' upstream/master..HEAD`
-> — 523 commits on top of the team's master, snapshot commits excluded; 23 of them are the team's own fixes, taken ahead of a
+> — 534 commits on top of the team's master, snapshot commits excluded; 23 of them are the team's own fixes, taken ahead of a
 > sync, and keep their authors. The sections below are the line items.</sub>
 
 ## Every change, area by area
@@ -59,11 +59,14 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
   CMake build compiles it everywhere, but the only build they release is for Windows. This fork compiles it
   into the Linux binary, and since November 2026 it is the default (`RENDERER=OPENGL`): at 3440×1440 the
   software renderer took 5–8.5 ms a frame in busy parts of the map, more than a 144 Hz refresh allows, where
-  OpenGL took about 1 ms. A machine where OpenGL cannot start still runs the game: with no OpenGL window at
-  all, or no OpenGL 3.3, the software renderer takes over in the same window and `keeperfx.log` says why.
-  (Two things stood in the way of that fallback: an OpenGL window starts hidden, so the game ran invisible,
-  and the OpenGL context requests stayed set in SDL, so SDL's own output for the software renderer could not
-  start either.) The launcher moves a config that still has the old shipped `SOFTWARE` default to `OPENGL`
+  OpenGL took about 1 ms. A machine where OpenGL cannot start still runs the game, and `keeperfx.log` says
+  why: with no OpenGL window at all the software renderer takes over in a plain window, and with no OpenGL 3.3
+  (or a driver that fails a check) the team's late-November fallback closes the OpenGL window and opens one
+  for the software renderer. Their version announced it with a message box, which with OpenGL the default
+  would greet a machine without it on every start; here it is a line in the log, naming
+  `RENDERER=SOFTWARE` to skip the attempt. Their change also switched on OpenGL's slower debug mode in
+  any build without `NDEBUG`, which this edition's builds are (they keep their internal checks on); here
+  it is only on with `-gldebug`. The launcher moves a config that still has the old shipped `SOFTWARE` default to `OPENGL`
   once; a choice made after that is kept. It replaces the fork's own GPU present layer from June (8-bit
   frame uploaded, palette applied in a shader), which had no place in upstream's new renderer architecture;
   the software path presents through SDL exactly as upstream's does.
@@ -85,7 +88,13 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
   Files carrying a track number are placed by it; the rest are used in alphabetical order. Existing
   installs are untouched — `keeperNN` names are still looked up first and still win. And when
   something doesn't play, `keeperfx.log` now names every file the game skipped and why, instead of
-  failing silently.
+  failing silently. The team's late-November audio rework (all sound off the game thread, through OpenAL
+  and one SDL3 stream, without SDL_mixer) brought their position rule back; this edition's lookup sits on
+  top of it unchanged.
+- **Footsteps on the Flesh tileset.** The team's new Flesh texture plays footstep sounds the sound data
+  this edition ships does not contain yet, and the numbers after its last sound effect are the mentor's
+  speech, so creatures walking on flesh would have spoken. Until the data carries those sounds, they use
+  their own footsteps.
 - **The artwork tracks upstream, not their last release.** Upstream keeps the game's sprites, fonts,
   textures and land views in a separate repository and regenerates them on every build of theirs; this
   edition used to take them from their last *stable* package while building the engine from their
@@ -299,14 +308,20 @@ first.)
   Lightning and Imp, and charged Freeze, Slow, Flight and Rebound one level up (level 9 read past the
   price table); Lua's `ChangeSlabTexture` with a fill turned the area into another kind of slab instead of
   retexturing it (in the team's code too); a `SET_TEXTURE` with a texture name it refused kept its slot among
-  the level's script commands.
+  the level's script commands. After the team's late-November changes: `SET_HAND_RULE` with the new
+  `ANY_DIGGER` wrote past the end of the hand rules (Lua's `SetHandRule` with any slot number too), and a
+  misspelt creature name, in the team's code for years, wrote just before the start of the hand rules and
+  of the creatures' maximum levels; such names are now script errors, and no creature of a kind that does
+  not exist can be made. A word `SET_CREATURE_CONFIGURATION` does not know as yes or no set a property, or
+  wiped the creature's other flags; it is a script error now, and numbers keep working.
 - **Treasure rooms:** the team's November fix fills a treasure room to its real gold capacity. Here the limit
   is exactly what the room's hoards may hold, so with modded gold settings an imp no longer carries gold
   from one full hoard to the next for ever; mods that name the `gold_slabs_div2` capacity, which the team
   removed, keep it; and loose gold is gathered into the last space before the room counts as full.
 - **Levels with their own config files:** loading a save on one read the campaign's rules, objects and
   slabs instead of the level's (Pandaemonium level 4 fired its final assault on the reload) — the
-  team's fix, taken ahead of a sync.
+  team's fix, taken ahead of a sync. A level's own tile set inside a mod was looked for under the wrong
+  number (two arguments swapped, in the team's code too).
 - **Replays:** every campaign level records one, and a level saved part-way through replayed a turn
   behind from the save on ("Out of sync" on every turn, every later move a turn early); rewinding
   (Backspace) across any pause dropped you to the main menu. The fix is in the reader, so recordings
@@ -406,7 +421,10 @@ first.)
   `%s` crashed the game (map and config text is never used as a format now), and a long
   `SACRIFICED[...]` name passed from Lua overflowed the stack.
 - **Audio on case-sensitive filesystems** — sound banks, music and movies now resolve the real on-disk
-  filename case, so mixed-case files referenced by mods/campaigns actually play on Linux.
+  filename case, so mixed-case files referenced by mods/campaigns actually play on Linux. Kept through the
+  team's November audio rework, whose file opens match case exactly: a `SOUND.DAT` copied from a CD turned
+  every sound off. The rework also dropped the guard against a truncated WAV, so a mod sound missing its
+  data froze the game while loading; it is back.
 
 **Tooling**
 - **Weekly upstream-sync bot** — a GitHub Action merges a Linux-only snapshot of the team's latest `master`

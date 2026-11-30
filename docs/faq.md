@@ -18,7 +18,8 @@ And one more, from the 1.4.0.6259 alpha (19 November 2026) on: **a game saved th
 now holds eight player slots, and the older builds refuse a save with more slots than they have. The
 other way round is fine: games saved by 1.4.0.6109 and 1.4.0.6199 load in the new alpha. So if you go back
 from that alpha to stable 1.4.0.6109, your stable saves are where you left them, and the games you saved
-on the alpha wait for the next stable, which reads them.
+on the alpha wait for the next stable, which reads them. The alphas from 1.4.0.6259 on read each other's
+saves, newer and older alike.
 
 In practice: a campaign tells you it needs the latest alpha, you switch to alpha, play it, then
 switch back to stable — and your stable saves are exactly where you left them. What you cannot do,

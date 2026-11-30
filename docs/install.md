@@ -145,8 +145,8 @@ Both contain the same game; they're just two ways to install it.
 
 The engine and game data without the AppImage around them; you bring the libraries and your *Dungeon
 Keeper* files. Mind which libraries: the engine is built on Ubuntu 24.04 and needs the exact versions it
-was built against — SDL3, SDL3_mixer and SDL3_image 3.x (which Ubuntu 24.04 does not package; the
-release build compiles them), ffmpeg 6 (`libavcodec.so.60`), miniupnpc (`libminiupnpc.so.17`), and
+was built against — SDL3 and SDL3_image 3.x, plus SDL3_mixer for 1.4.0.6259 and earlier (Ubuntu 24.04
+packages none of them; the release build compiles them), ffmpeg 6 (`libavcodec.so.60`), miniupnpc (`libminiupnpc.so.17`), and
 OpenAL, LuaJIT, libspng, minizip, zlib, libnatpmp, OpenSSL 3 and zstd. **On Arch it does not start**,
 because Arch's ffmpeg and miniupnpc are newer: install the [AUR package](#-arch-linux--install-from-the-aur),
 which is built against them. Anywhere else, the AppImage carries every one of these.
