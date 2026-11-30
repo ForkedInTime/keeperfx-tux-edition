@@ -226,7 +226,11 @@ struct SoundBankEntry { // sizeof = 16
 
 std::vector<sound_sample> load_sound_bank(const char * filename) {
 	const int directory_index = 2; // a5 was always 1622
-	std::ifstream stream(filename, std::ios::in | std::ios::binary);
+	// The caller found the bank with LbFileExists(), which matches case-insensitively;
+	// std::ifstream does not, so open the name that is really on disk (SOUND.DAT from a
+	// copied CD). A miss here disables all audio.
+	char ci_bank[4096];
+	std::ifstream stream(LbFileCaseInsensitivePath(filename, ci_bank, sizeof(ci_bank)), std::ios::in | std::ios::binary);
 	if (!stream.is_open()) {
 		throw std::runtime_error("Cannot open sound bank file");
 	}
@@ -465,9 +469,17 @@ extern "C" TbBool custom_sound_load_wav(const char* filepath, int sample_id)
 {
 	// Resolve to absolute path so the decoders can find the file regardless of
 	// process CWD (keeperfx changes directories at startup).
+	//
+	// Every caller accepted this path because LbFileExists() found it, and that
+	// matches case-insensitively; realpath() and std::ifstream do not. Take the
+	// name that is really on disk first, or "Sound/Growl.wav" in a cfg/script
+	// beside a real sound/growl.wav passes the check and then fails to open --
+	// a mismatch Windows' case-insensitive filesystem never shows.
+	char ci_buf[4096];
+	const char* disk_path = LbFileCaseInsensitivePath(filepath, ci_buf, sizeof(ci_buf));
 	char abs_buf[4096];
-	if (realpath(filepath, abs_buf) == nullptr)
-		snprintf(abs_buf, sizeof(abs_buf), "%s", filepath);
+	if (realpath(disk_path, abs_buf) == nullptr)
+		snprintf(abs_buf, sizeof(abs_buf), "%s", disk_path);
 
 	// Read the whole file once so we can inspect the magic bytes and route to
 	// the right decoder without reopening.

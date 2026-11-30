@@ -1,5 +1,6 @@
 #include "AudioDecoder.h"
 #include "AudioFormats.h"
+#include "bflib_fileio.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -30,9 +31,12 @@ namespace {
 
 enum class SeekFrom { Set, Cur, End };
 
-// UTF-8 aware fopen so non-ASCII paths open on Windows.
+// Music and speech paths are found with LbFileExists(), which matches
+// case-insensitively; fopen does not, so open the name that is really on disk
+// (KEEPER02.OGG for keeper02.ogg).
 FILE * open_file_utf8(const char * path) {
-    return std::fopen(path, "rb");
+    char disk_path[4096];
+    return std::fopen(LbFileCaseInsensitivePath(path, disk_path, sizeof(disk_path)), "rb");
 }
 
 bool file_seek(FILE * file, int64_t offset, int origin) {
