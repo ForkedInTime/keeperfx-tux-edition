@@ -4,6 +4,74 @@ This tracks the changes in *this* fork on top of the KeeperFX team's `master`.
 Version numbers follow the engine build (`<major>.<minor>.<release>.<build>`), with
 `alpha` appended on the alpha channel and nothing appended on the stable one.
 
+## 1.4.0.6293 — 2026-11-30 — alpha
+
+**A new sound system, from the KeeperFX team.** All sound now runs beside the game instead of inside it:
+mixing, and decoding music and speech, no longer happen on the game's own turn (the team's fix for
+stuttering sound), and up to 128 sounds can play at once (`MAX_SOUND_VOICES` in `keeperfx.cfg`, 100 by
+default). The game no longer needs SDL_mixer. Your music folder plays exactly what it played before, and
+sound files are still found whatever the case of their names (see below).
+
+On top of the 1.4.0.6259 alpha: the team's work from 21 to 28 November (fourteen changes), this edition's
+fixes to it, and the fix for the crash at a level change that stable 1.4.0.6109 already has.
+
+**From the team**
+- **The sound system** above. Movies play their sound through it too, and it follows a change of your
+  system's default output.
+- **OpenGL:** when it cannot start, the game closes the OpenGL window and opens a plain one for the software
+  renderer; the sprite, interface and tile atlases grow as needed; only the tile sets a level uses are
+  loaded; the map's fade effect gives back its memory afterwards.
+- **A new tile set, Flesh** (texture 14), for map makers.
+- **Gameplay:** heroes no longer join an 8-player map on their own; Flight wearing off a creature that flies
+  by nature leaves it flying; a sound left behind by an effect generator that is gone stops once you are
+  out of its range.
+- **Scripting:** Lua can show custom buff icons over creatures and change a creature's countdown to leave
+  play; `SET_CREATURE_CONFIGURATION` takes yes/no words; `ANY_DIGGER` as a creature name.
+
+**From this edition**
+- **The game no longer crashes when it goes from one level to the next** (#91), and a map script can't
+  reach freed memory through a 64-bit number: the two fixes of stable 1.4.0.6109, now on alpha too.
+- **Your music, as before.** The team's sound system brought back its own rule for `music/` (the n-th file
+  of one format only, so a single stray `.flac` beside your OGG files leaves every track silent). This
+  edition's lookup is back on top of it: `keeperNN` files first, then any names and formats, and one line in
+  `keeperfx.log` for a track with no file.
+- **Sound files in any letter case.** The new system opens files with the exact name asked for, so a
+  `SOUND.DAT` copied from a CD turned every sound off, and the same went for music, speech and mods' sounds.
+  They are found again. A mod sound cut short (a WAV missing its data) froze the game while loading; it is
+  skipped with a line in the log again.
+- **OpenGL:** the team's fallback announced itself with a message box, which, with OpenGL the default here,
+  would greet a machine without it on every start; it is a line in the log, which names `RENDERER=SOFTWARE`
+  to skip the attempt. Their change also switched on OpenGL's slower debug mode for every player of this
+  edition's builds; it is only on with `-gldebug`.
+- **Map scripts:** `SET_HAND_RULE` with `ANY_DIGGER`, Lua's `SetHandRule` with any slot number, and a
+  misspelt creature name in several commands (for years, in the team's code too) wrote outside the game's
+  tables. Those are script errors now, and no creature of a kind that does not exist can be made. An
+  unknown yes/no word in `SET_CREATURE_CONFIGURATION` set the property, or wiped the creature's other flags;
+  it is a script error now, and numbers work as before.
+- **Footsteps on Flesh:** the tile set asks for sounds this edition's sound data does not have yet, and the
+  numbers after the last sound effect are the mentor's speech, so creatures walking on it would have spoken.
+  They use their own footsteps until the data has those sounds.
+- **Mods:** a level's own tile set in a mod was looked for under the wrong number.
+- **Launcher:** every request it makes says it is this edition's launcher; the team's updated contributor
+  list.
+
+**Compatibility.** Saves: format 1.13. This alpha and 1.4.0.6259 read each other's saves both ways; stable
+1.4.0.6109 still can't open a game saved on either, as with 1.4.0.6259. Replays from 1.4.0.6259 play here
+(the game warns they were made with another version). Multiplayer needs the same build on both sides, as
+always. For map and mod makers: an unknown creature name or yes/no word is now a script error; the team
+removed the old effect keys `RenderFlags` and `MovementFlags`, renamed earlier (a mod still using them loses
+those two settings);
+sound files with more than two channels are not played (SDL_mixer used to mix them down).
+
+Checked on clean builds of this code against one of the alpha branch before it, on hidden displays with no sound and
+multiplayer on a loopback-only network: the unit tests (14,607 and 31 checks), the save-format check, games
+saved with Must Obey running by 1.4.0.6109, by the earlier alpha and by this build loaded here with Must Obey
+still charging, and a game saved here loaded by the earlier alpha; the menu and map-view checks (12/12, the
+same engine messages as before, less one the team's atlas work removed), two players by direct connection
+(19/19, no desync), replays from this build and from the earlier alpha, and a new sound check that records
+what the game plays to a file and measures it: music and effects with the stock files, with upper-case
+`SOUND.DAT` and `KEEPER0N.OGG`, with renamed music beside a stray `.flac`, and with no music at all.
+
 ## 1.4.0.6109 — 2026-11-19 — stable
 
 **Replaces 1.4.0.6103.** One fix, for a crash at a level change and a hole in the protection of map scripts.
