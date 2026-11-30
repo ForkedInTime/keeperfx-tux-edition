@@ -11,11 +11,14 @@
 #include "kfx/audio/AudioFormats.h"
 #include "kfx/audio/SoundInternal.h"
 #include "kfx/audio/StreamPlayer.h"
+#include "music_index.h"
 #include <SDL3/SDL.h>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <utility>
@@ -32,6 +35,68 @@ std::mutex g_mix_mutex;
 
 std::string g_current_music_fname; // empty if a numbered track (or nothing) is playing
 int g_current_music_track = 0;     // 0 if a custom file (or nothing) is playing
+
+// Cached mapping of track number -> filename in music/, built on first use.
+// Rebuilding is not supported: adding, removing or renaming files that the
+// index maps (e.g. a "Track 05.flac") requires a restart to take effect.
+// This does NOT apply to play_music_track()'s direct keeperNN.<ext>
+// stock-name lookup, which re-checks the filesystem on every call, so
+// dropping in e.g. a keeper05.ogg takes effect immediately, without a restart.
+//
+// Thread-safety: this cache is built lazily with no synchronisation. That is
+// safe only because every play_music_track() call site runs on the main
+// thread, and the stream player's worker thread, which decodes the music,
+// never calls music_index() or touches this cache. If a future caller needs
+// to build or read the index from another thread this needs a lock.
+std::map<int, std::string> g_music_index;
+bool g_music_index_built = false;
+std::set<int> g_music_warned_tracks;
+// Directory music_index() enumerated, kept only so the "no music file" warning
+// can name where it looked.
+std::string g_music_dir;
+
+const std::map<int, std::string> & music_index() {
+	if (!g_music_index_built) {
+		g_music_index_built = true;
+		std::vector<std::string> entries;
+		char spec[2048];
+		prepare_file_path_buf(spec, sizeof(spec), FGrp_Music, "*");
+		{
+			// spec is ".../music/*"; strip the enumeration glob to get just
+			// the directory for diagnostics.
+			const std::string spec_str(spec);
+			const std::string::size_type slash = spec_str.find_last_of('/');
+			g_music_dir = (slash == std::string::npos) ? spec_str : spec_str.substr(0, slash);
+		}
+		struct TbFileEntry fe;
+		struct TbFileFind * ff = LbFileFindFirst(spec, &fe);
+		if (ff) {
+			do {
+				entries.push_back(fe.Filename);
+			} while (LbFileFindNext(ff, &fe) >= 0);
+			LbFileFindEnd(ff);
+		}
+		std::vector<std::string> notes;
+		g_music_index = build_music_index(entries, &notes);
+		// Unconditional summary: the one line a stock, clean install should
+		// ever see out of this function.
+		SYNCLOG("Music index built: %d playable track(s) from %d directory entr(ies)",
+			(int)g_music_index.size(), (int)entries.size());
+		// Each note explains a specific file the index chose not to use --
+		// exactly the explanation a user with unexpectedly silent music
+		// needs, so it must land somewhere a normal keeperfx.log shows.
+		// Capped so a folder full of stray files cannot flood the log.
+		const std::size_t max_notes = 10;
+		const std::size_t shown_notes = std::min(notes.size(), max_notes);
+		for (std::size_t i = 0; i < shown_notes; ++i) {
+			SYNCLOG("%s", notes[i].c_str());
+		}
+		if (notes.size() > max_notes) {
+			SYNCLOG("...and %d more music index note(s) suppressed", (int)(notes.size() - max_notes));
+		}
+	}
+	return g_music_index;
+}
 
 } // local
 
@@ -53,7 +118,9 @@ extern "C" void set_music_volume(SoundVolume value) {
 
 extern "C" TbBool play_music(const char * fname) {
 	std::lock_guard<std::mutex> guard(g_mix_mutex);
-	if (g_current_music_fname == fname) {
+	// Already playing this exact file: don't restart it. A track that stopped on a
+	// decode error is not playing any more, so asking for it again must retry.
+	if ((g_current_music_fname == fname) && kfx::audio::stream_player().is_playing(kfx::audio::PlayerChannel::Music)) {
 		return true;
 	}
     game.music_track = -1;
@@ -132,58 +199,6 @@ extern "C" TbBool play_music_fgroup(short fgroup, const char * fname) {
     return play_music(fpath);
 }
 
-// Resolve which music file plays for a given redbook track number
-static TbBool resolve_track_music_path(int track, char *dst, int dst_size) {
-	if (track < 2) {
-		return false;
-	}
-	const int wanted = track - 2; // 0-based position within the chosen format's files
-
-	char filespec[2048];
-	prepare_file_path_buf(filespec, sizeof(filespec), FGrp_Music, "*");
-	if (filespec[0] == '\0') {
-		return false;
-	}
-
-	struct TbFileEntry fe;
-	struct TbFileFind *ff = LbFileFindFirst(filespec, &fe);
-	if (ff == NULL) {
-		return false;
-	}
-
-	std::vector<std::pair<int, std::string>> files; // (priority rank, filename)
-	int best_priority = -1;
-	do {
-		const int prio = kfx::audio::audio_format_music_priority(kfx::audio::audio_format_from_path(fe.Filename));
-		if (prio < 0) {
-			continue; // not a recognized music file
-		}
-		files.emplace_back(prio, fe.Filename);
-		if (best_priority < 0 || prio < best_priority) {
-			best_priority = prio;
-		}
-	} while (LbFileFindNext(ff, &fe) >= 0);
-	LbFileFindEnd(ff);
-
-	if (best_priority < 0) {
-		return false;
-	}
-
-	// Map the track within the winning format's files only, keeping sorted order
-	int index = 0;
-	for (const auto & f : files) {
-		if (f.first != best_priority) {
-			continue;
-		}
-		if (index == wanted) {
-			prepare_file_path_buf(dst, dst_size, FGrp_Music, f.second.c_str());
-			return (dst[0] != '\0');
-		}
-		index++;
-	}
-	return false;
-}
-
 extern "C" TbBool play_music_track(int track) {
 	KFX_ZONE_COLOR("play_music_track", KFX_COLOR_AUDIO);
 	game.music_track = track;
@@ -192,15 +207,37 @@ extern "C" TbBool play_music_track(int track) {
 		stop_music(true);
 		return true;
 	} else if (features_enabled & Ft_NoCdMusic) {
-		// play_music() itself skips restarting if this exact resolved file is
-		// already the one actually playing (e.g. reloading a save for the same level).
-		char fpath[2048];
-		if (!resolve_track_music_path(track, fpath, sizeof(fpath))) {
-			AUDIOWARN("No music file found for track %d in the music folder", track);
+		// A stock-named keeperNN file resolves for ANY track number, as
+		// prepare_file_fmtpath(FGrp_Music, "keeper%02d.ogg", track) did before the
+		// music index existed, so a campaign shipping keeper08.ogg and calling
+		// SET_MUSIC(8) keeps working. Every recognised extension is tried in
+		// MUSIC_DIRECT_LOOKUP_EXTENSIONS' order -- OGG first, deliberately not the
+		// index's FLAC-first order -- before the index is consulted, so a
+		// keeper02.ogg beside a keeper02.flac keeps playing the OGG (see that
+		// array's comment in music_index.h). LbFileExists falls back to a
+		// case-insensitive match, as the decoder's open does, so KEEPER08.OGG is
+		// found too. A hit play_music() cannot load (a directory, an unreadable
+		// file) falls through to the next extension and then to the index.
+		for (int i = 0; i < MUSIC_DIRECT_LOOKUP_EXTENSION_COUNT; ++i) {
+			const char * stock_path = prepare_file_fmtpath(FGrp_Music, "keeper%02d%s", track, MUSIC_DIRECT_LOOKUP_EXTENSIONS[i]);
+			if (LbFileExists(stock_path) && play_music(stock_path)) {
+				return true;
+			}
+		}
+		const std::map<int, std::string> & index = music_index();
+		const std::map<int, std::string>::const_iterator it = index.find(track);
+		if (it == index.end()) {
+			// Warn once per track: a level that retries must not flood the log,
+			// but a silent music folder should never be undiagnosable.
+			if (g_music_warned_tracks.insert(track).second) {
+				AUDIOWARN("No music file for track %d in %s; the music index mapped %d track(s) there",
+					track, g_music_dir.c_str(), (int)index.size());
+			}
 			return false;
 		}
-		AUDIOLOG("Playing track %d: %s", track, fpath);
-		return play_music(fpath);
+		// play_music() itself skips restarting if this exact resolved file is
+		// already the one playing (e.g. reloading a save for the same level).
+		return play_music(prepare_file_fmtpath(FGrp_Music, "%s", it->second.c_str()));
 	} else {
 		if (track == g_current_music_track) {
 			// Already playing this exact numbered track — skip restarting it.
