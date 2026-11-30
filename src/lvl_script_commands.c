@@ -2463,6 +2463,21 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             if (scline->tp[3][0] != '\0')
             {
                 config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2511,6 +2526,21 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             if (scline->tp[3][0] != '\0')
             {
                 config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2586,6 +2616,21 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             if (scline->tp[3][0] != '\0')
             {
                 config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2729,6 +2774,21 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             if (scline->tp[3][0] != '\0')
             {
                 config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
