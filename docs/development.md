@@ -15,11 +15,11 @@ Tested on Arch Linux (x86-64). Package **names** differ across distros, but the 
 **1. Install build dependencies** (Arch / derivatives):
 ```bash
 sudo pacman -S --needed base-devel git python \
-  sdl3 sdl3_mixer sdl3_image \
+  sdl3 sdl3_image \
   ffmpeg openal luajit libspng minizip zlib \
   miniupnpc libnatpmp curl
 ```
-> Other distros: a C/C++ toolchain, `make`, `git`, `python3`, and the dev packages for SDL3 (+mixer/image),
+> Other distros: a C/C++ toolchain, `make`, `git`, `python3`, and the dev packages for SDL3 (+image),
 > ffmpeg (avformat/avcodec/avutil/swscale/swresample), OpenAL, LuaJIT, libspng, minizip, zlib,
 > miniupnpc, libnatpmp, libcurl. centijson/astronomy/enet6 are fetched by the makefile.
 
