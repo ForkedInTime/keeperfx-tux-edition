@@ -82,6 +82,10 @@ public:
 		riff_chunk_t chunk;
 		for (bool have_format = false, have_data = false; !(have_format && have_data);) {
 			stream.read(reinterpret_cast<char *>(&chunk), sizeof(chunk));
+			if (!stream) {
+				// EOF/short read: without this the loop spins forever on a truncated/malformed WAV
+				throw std::runtime_error("Unexpected EOF in WAV (missing fmt/data chunk)");
+			}
 			if (chunk.tag == make_fourcc("fmt ")) {
 				if (chunk.size < sizeof(WAVEFORMATEX)) {
 					throw std::runtime_error("Expected WAVEFORMATEX struct");
