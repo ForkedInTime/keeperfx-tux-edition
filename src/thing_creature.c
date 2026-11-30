@@ -1288,11 +1288,8 @@ TbBool clear_thing_spell_flags_f(struct Thing *thing, unsigned long spell_flags,
     && (creature_under_spell_effect(thing, CSAfF_Flying)))
     {
         clear_flag(cctrl->spell_flags, CSAfF_Flying);
-        // TODO: Strange condition regarding the fly, check why it's here?
-        if (!flag_is_set(game.conf.crtr_conf.model[thing->model].model_flags, CMF_IsDiptera))
-        {
-            clear_flag(thing->movement_flags, TMvF_Flying);
-        }
+        clear_flag(thing->movement_flags, TMvF_Flying);
+        restore_creature_flight_flag(thing);
         cleared = true;
     }
     // INVISIBILITY.
@@ -7666,6 +7663,18 @@ struct Thing* script_get_creature_by_criteria(PlayerNumber plyr_idx, ThingModel 
             dist,
             filter, &param);
     }
+    case CSelCrit_Possessed:
+        for (NetUserId user = 0; user < MAX_NET_USERS; user++)
+        {
+            if (get_net_user_player_number(user) != plyr_idx)
+                continue;
+            if (get_user_view_type(user) != PVT_CreatureContrl)
+                continue;
+            struct Thing *thing = thing_get(get_user_state(user)->controlled_thing_idx);
+            if (thing_is_creature(thing) && creature_matches_model(thing, crmodel))
+                return thing;
+        }
+        return INVALID_THING;
     default:
         ERRORLOG("Invalid level up criteria %d", (int)criteria);
         return INVALID_THING;

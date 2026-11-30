@@ -56,7 +56,6 @@ src/bflib_planar.c \
 src/kfx/renderer/software/bflib_render.c \
 src/kfx/renderer/software/bflib_render_gpoly.c \
 src/kfx/renderer/software/bflib_render_trig.c \
-src/bflib_sndlib.cpp \
 src/bflib_sound.c \
 src/bflib_sprfnt.c \
 src/bflib_string.c \
@@ -212,18 +211,6 @@ src/kfx/renderer/RendererThread.cpp \
 src/kfx/renderer/TileAtlasPacker.cpp \
 src/kfx/renderer/backends/SoftwareCursorLayer.cpp \
 src/kfx/renderer/backends/SoftwareWorldViewRenderer.cpp \
-src/kfx/renderer/opengl/GLCursorLayer.cpp \
-src/kfx/renderer/opengl/GLFunctions.cpp \
-src/kfx/renderer/opengl/GLImagePresentPass.cpp \
-src/kfx/renderer/opengl/GLMapFadePass.cpp \
-src/kfx/renderer/opengl/GLPaletteIndexLookup.cpp \
-src/kfx/renderer/opengl/GLResourceMapper.cpp \
-src/kfx/renderer/opengl/GLSpriteAtlas.cpp \
-src/kfx/renderer/opengl/GLTextRenderer.cpp \
-src/kfx/renderer/opengl/GLTileAtlas.cpp \
-src/kfx/renderer/opengl/GLUIRenderer.cpp \
-src/kfx/renderer/opengl/GLWorldViewRenderer.cpp \
-src/kfx/renderer/opengl/GLZoomBoxTilesPass.cpp \
 src/kfx/ui/GameUI.cpp \
 src/light_data.c \
 src/lua_api.c \
@@ -367,7 +354,39 @@ src/net_checksum_turn.c \
 src/net_filecheck.c \
 src/local_camera_hand_fp.c \
 src/local_hand.c \
-src/power_hand_fp.c
+src/power_hand_fp.c \
+src/kfx/audio/AudioCallback.cpp \
+src/kfx/audio/AudioDecoder.cpp \
+src/kfx/audio/AudioFormats.cpp \
+src/kfx/audio/AudioStream.cpp \
+src/kfx/audio/AudioSystem.cpp \
+src/kfx/audio/MusicStream.cpp \
+src/kfx/audio/SoundBank.cpp \
+src/kfx/audio/SoundEffects.cpp \
+src/kfx/audio/StreamConverter.cpp \
+src/kfx/audio/StreamPlayer.cpp \
+src/kfx/audio/StreamPool.cpp \
+src/kfx/audio/VoiceMirror.cpp \
+src/kfx/audio/VorbisDecoder.c \
+src/kfx/renderer/opengl/atlas/GLPaletteIndexLookup.cpp \
+src/kfx/renderer/opengl/atlas/GLSpriteAtlas.cpp \
+src/kfx/renderer/opengl/atlas/GLTileAtlas.cpp \
+src/kfx/renderer/opengl/atlas/ShelfPacker.cpp \
+src/kfx/renderer/opengl/atlas/SpriteCacheLayers.cpp \
+src/kfx/renderer/opengl/core/GLCaps.cpp \
+src/kfx/renderer/opengl/core/GLFunctions.cpp \
+src/kfx/renderer/opengl/core/GLResourceMapper.cpp \
+src/kfx/renderer/opengl/passes/GLImagePresentPass.cpp \
+src/kfx/renderer/opengl/passes/GLMapFadePass.cpp \
+src/kfx/renderer/opengl/passes/GLZoomBoxTilesPass.cpp \
+src/kfx/renderer/opengl/ui/GLCursorLayer.cpp \
+src/kfx/renderer/opengl/ui/GLTextRenderer.cpp \
+src/kfx/renderer/opengl/ui/GLUIRenderer.cpp \
+src/kfx/renderer/opengl/world/GLKeeperSpriteCache.cpp \
+src/kfx/renderer/opengl/world/GLWorldViewRenderer.cpp \
+src/kfx/renderer/opengl/world/KeeperSpriteDecode.cpp \
+src/kfx/tilesets/TileSetLoader.cpp \
+src/kfx/tilesets/TileSetScan.c
 
 KFX_C_SOURCES = $(filter %.c,$(KFX_SOURCES))
 KFX_CXX_SOURCES = $(filter %.cpp,$(KFX_SOURCES))
@@ -437,7 +456,6 @@ KFX_LDFLAGS += \
 	-Ldeps/centijson -ljson \
 	-Ldeps/enet6 -lenet6 \
 	$(shell pkg-config --libs-only-l sdl3) \
-	$(shell pkg-config --libs-only-l sdl3-mixer) \
 	$(shell pkg-config --libs-only-l sdl3-image) \
 	$(shell pkg-config --libs-only-l libavformat) \
 	$(shell pkg-config --libs-only-l libavcodec) \

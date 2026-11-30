@@ -13,7 +13,7 @@
 #include <SDL3/SDL.h>
 #include "post_inc.h"
 
-void GLContextSDL::RequestWindowAttributes()
+void GLContextSDL::RequestWindowAttributes(bool debug_context)
 {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -22,7 +22,8 @@ void GLContextSDL::RequestWindowAttributes()
     // context instead of the requested 3.3 core one, and every #version 330
     // core shader fails to compile. No-op on Linux, where the context is
     // already core profile. Do not remove as dead weight.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
+        | (debug_context ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     // World geometry depth-tests tile/flat-poly draws for correct
     // near/far ordering -- request a depth buffer explicitly rather than
