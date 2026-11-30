@@ -180,6 +180,11 @@ void play_creature_footstep(struct Thing *thing, SoundVolume loudness)
         int count = tileset_footstep_cnt[tileset];
         int variant = (count > 1) ? smpl_variant % count : 0;
         smpl_idx = foot_snd + variant;
+        // A number past the end of this install's sound.dat effects would play a speech
+        // clip, since the speech bank follows on (the FLESH tileset asks for 1069-1072,
+        // which the stock sound.dat does not have): use the creature's own footstep.
+        if ((smpl_idx >= get_speech_offset()) && (smpl_idx < get_custom_offset()))
+            smpl_idx = creature_sound_unified_id(crsound, smpl_variant);
     } else {
         smpl_idx = creature_sound_unified_id(crsound, smpl_variant);
     }
@@ -586,7 +591,7 @@ void mute_audio(TbBool mute)
 {
     // The game window is created before init_sound() runs, and the focus event for it
     // arrives on that window straight away. SoundDisabled only says whether the user
-    // turned sound off, not whether OpenAL and SDL_mixer are actually up, so it is not
+    // turned sound off, not whether the audio system is actually up, so it is not
     // enough of a guard on its own here.
     if (SoundDisabled || !GetSoundInstalled())
     {
