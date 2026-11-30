@@ -58,6 +58,7 @@
 
 #include "keeperfx.hpp"
 #include "game_heap.h"
+#include "kfx/profiling/KfxProfilingC.h"
 #include "post_inc.h"
 
 #ifdef __cplusplus
@@ -73,7 +74,6 @@ const char foot_down_sound_sample_variant[] = {
 char sound_dir[64] = "SOUND";
 int atmos_sound_frequency = 800;
 static char ambience_timer;
-int sdl_flags = 0;
 /******************************************************************************/
 void thing_play_sample(struct Thing *thing, SoundSmplTblID smptbl_idx, SoundPitch pitch, char repeats, unsigned char ctype, unsigned char flags, long priority, SoundVolume loudness)
 {
@@ -180,6 +180,11 @@ void play_creature_footstep(struct Thing *thing, SoundVolume loudness)
         int count = tileset_footstep_cnt[tileset];
         int variant = (count > 1) ? smpl_variant % count : 0;
         smpl_idx = foot_snd + variant;
+        // A number past the end of this install's sound.dat effects would play a speech
+        // clip, since the speech bank follows on (the FLESH tileset asks for 1069-1072,
+        // which the stock sound.dat does not have): use the creature's own footstep.
+        if ((smpl_idx >= get_speech_offset()) && (smpl_idx < get_custom_offset()))
+            smpl_idx = creature_sound_unified_id(crsound, smpl_variant);
     } else {
         smpl_idx = creature_sound_unified_id(crsound, smpl_variant);
     }
@@ -211,7 +216,11 @@ void play_thing_walking(struct Thing *thing)
         // Spectators don't do sounds
         return;
     }
-    long loudness = ((get_user_view_type(get_my_user()) == PVT_CreatureContrl) || (get_user_view_type(get_my_user()) == PVT_CreaturePasngr)) ? (FULL_LOUDNESS) : (FULL_LOUDNESS / 5);
+    const struct Thing* controlled = thing_get(get_user_state(get_my_user())->controlled_thing_idx);
+    const TbBool spectating = thing_exists(controlled) && flag_is_set(get_creature_model_flags(controlled), CMF_IsSpectator);
+    const unsigned char view_type = get_user_view_type(get_my_user());
+    const TbBool possessing = ((view_type == PVT_CreatureContrl) || (view_type == PVT_CreaturePasngr)) && !spectating;
+    long loudness = possessing ? FULL_LOUDNESS : (FULL_LOUDNESS / 5);
     if (((thing->movement_flags & TMvF_Flying) != 0) && !thing_touching_floor(thing))
     {
         // Flying diptera has a buzzing noise sound
@@ -442,9 +451,13 @@ void update_player_sounds(void)
 void process_3d_sounds(void)
 {
     SYNCDBG(9,"Starting");
+    KFX_C_ZONE_BEGIN_COLOR(ctx_3d_sounds, "process_3d_sounds", KFX_COLOR_AUDIO);
+    begin_sample_updates();
     increment_sample_times();
     process_sound_samples();
     process_sound_emitters();
+    end_sample_updates();
+    KFX_C_ZONE_END(ctx_3d_sounds);
 }
 
 TbBool init_sound(void)
@@ -459,7 +472,7 @@ TbBool init_sound(void)
     snd_settng->dir3 = sound_dir;
     snd_settng->sound_buffer_enable = 1;
     snd_settng->stereo = 1;
-    snd_settng->max_number_of_samples = 100;
+    snd_settng->max_number_of_samples = (unsigned char)get_max_sound_voices();
     snd_settng->danger_music = 0;
     snd_settng->no_load_music = 1;
     snd_settng->no_load_sounds = 1;
@@ -468,7 +481,6 @@ TbBool init_sound(void)
     snd_settng->redbook_enable = ((features_enabled & Ft_NoCdMusic) == 0);
     snd_settng->sound_system = 0;
     InitAudio(snd_settng);
-    sdl_flags = InitialiseSDLAudio();
     if (!GetSoundInstalled())
     {
       SoundDisabled = 1;
@@ -579,7 +591,7 @@ void mute_audio(TbBool mute)
 {
     // The game window is created before init_sound() runs, and the focus event for it
     // arrives on that window straight away. SoundDisabled only says whether the user
-    // turned sound off, not whether OpenAL and SDL_mixer are actually up, so it is not
+    // turned sound off, not whether the audio system is actually up, so it is not
     // enough of a guard on its own here.
     if (SoundDisabled || !GetSoundInstalled())
     {

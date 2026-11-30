@@ -508,7 +508,7 @@ bool WindowSystemSDL::CreateWindow(const char* title, int x, int y, int w, int h
         // GL context is fully created and current -- matches develop's
         // platform_create_gl_context() sequencing.
         sdl3_flags |= SDL_WINDOW_HIDDEN;
-        GLContextSDL::RequestWindowAttributes();
+        GLContextSDL::RequestWindowAttributes((flags & KFX_WF_GL_DEBUG) != 0);
     }
 
     const float density = pixels_per_window_unit(nullptr);
@@ -533,6 +533,21 @@ void WindowSystemSDL::ShowWindow()
 {
     if (m_window != nullptr)
         SDL_ShowWindow(m_window);
+}
+
+void WindowSystemSDL::DestroyWindow()
+{
+    if (m_window == nullptr)
+        return;
+    SDL_SetWindowRelativeMouseMode(m_window, false);
+    SDL_SetWindowMouseGrab(m_window, false);
+    SDL_DestroyWindow(m_window);
+    m_window = nullptr;
+    m_keepComposited = false;
+    m_desktopFullscreenOnly = false;
+    // The next window may be a different one (the software renderer's after an
+    // OpenGL failure): ask the display again rather than trust this one's answer.
+    m_vrr_cached = false;
 }
 
 std::unique_ptr<IGLContext> WindowSystemSDL::CreateGLContext()

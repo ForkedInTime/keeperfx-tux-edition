@@ -18,6 +18,8 @@
 #include "kfx/renderer/RendererManager.h"
 #include "kfx/renderer/RendererSettings.h"
 #include "kfx/renderer/RendererThread.h"
+#include "kfx/renderer/opengl/core/GLCaps.h"
+#include "kfx/renderer/opengl/core/GLLog.h"
 #include "keeperfx.hpp"
 
 #include "bflib_coroutine.h"
@@ -226,7 +228,7 @@ long double host_packet_received = 1;
 
 void setup_stuff(void)
 {
-    setup_texture_block_mem();
+    texture_sets_init();
     init_fades_table();
     init_alpha_table();
 }
@@ -297,8 +299,6 @@ TbBool initial_setup(void)
     SYNCDBG(6,"Starting");
     // setting this will force video mode change, even if previous one is same
     MinimalResolutionSetup = true;
-    // Set size of static textures buffer
-    game_load_files[1].SLength = max((ulong)TEXTURE_BLOCKS_STAT_COUNT_A*block_dimension*block_dimension,(ulong)LANDVIEW_MAP_WIDTH*LANDVIEW_MAP_HEIGHT);
     if (LbDataLoadAllV2(game_load_files))
     {
         ERRORLOG("Unable to load game_load_files");
@@ -378,6 +378,7 @@ short setup_game(void)
   // Start the sound system
   if (!init_sound())
     WARNMSG("Sound system disabled.");
+  load_settings();
   // Note: for some reason, signal handlers must be installed AFTER
   // init_sound(). This will probably change when we'll move sound
   // to SDL - then we'll put that line earlier, before setup_game().
@@ -911,7 +912,7 @@ void reinit_level_after_load(void)
     update_room_tab_to_config();
     update_powers_tab_to_config();
     update_trap_tab_to_config();
-    load_texture_map_file(game.texture_id, get_loaded_level_number(), get_level_fgroup(get_loaded_level_number()));
+    texture_sets_load_for_level();
     init_animating_texture_maps();
     init_gui();
     reset_gui_based_on_player_mode();
@@ -1138,6 +1139,7 @@ void clear_game_for_summary(void)
 void clear_game(void)
 {
     SYNCDBG(6,"Starting");
+    texture_sets_release_level();
     clear_game_for_summary();
     game.music_track = 0;
     clear_map();
@@ -2047,6 +2049,10 @@ static short process_command_line(unsigned short argc, char *argv[])
   level_num = LEVELNUMBER_ERROR;
   TbBool one_player_mode = 0;
   narg = 1;
+  // No OpenGL debug context unless -gldebug asks for one. This build defines
+  // DEBUG but never NDEBUG (the asserts stay on), so an NDEBUG test here would
+  // give every player a slower, synchronous debug context and a log full of
+  // the driver's notes.
   char bad_params[TEXT_BUFFER_LENGTH] = "\0";
   while ( narg < argc )
   {
@@ -2084,6 +2090,32 @@ static short process_command_line(unsigned short argc, char *argv[])
       {
         start_params.overrides[Clo_Renderer] = true;
         start_params.renderer_type = RENDERER_OPENGL;
+      } else
+      if (strcasecmp(parstr, "gldebug") == 0)
+      {
+        GLStartupOptions_Get().debug_context = true;
+      } else
+      if (strcasecmp(parstr, "glfail") == 0)
+      {
+#ifndef NDEBUG
+        if (!GLStartupOptions_ParseFailStage(pr2str, &GLStartupOptions_Get().fail))
+            GLWARN("Unknown -glfail stage \"%s\"; use context, version, limits, shader or texture.", pr2str);
+#else
+        GLWARN("-glfail works only in debug builds; ignored.");
+#endif
+        narg++;
+      } else
+      if (strcasecmp(parstr, "glcaps") == 0)
+      {
+#ifndef NDEBUG
+        if (strcasecmp(pr2str, "low") == 0)
+            GLStartupOptions_Get().caps_low = true;
+        else
+            GLWARN("Unknown -glcaps value \"%s\"; only \"low\" is supported.", pr2str);
+#else
+        GLWARN("-glcaps works only in debug builds; ignored.");
+#endif
+        narg++;
       } else
       if (strcasecmp(parstr, "nocd") == 0) // kept for legacy reasons
       {
@@ -2515,6 +2547,7 @@ static short reset_game(void)
     LbMouseSuspend();
     LbIKeyboardClose();
     RendererResetScreen(false);
+    texture_sets_shutdown();
     LbDataFreeAllV2(game_load_files);
     free_gui_strings_data();
     free_level_strings_data();
@@ -2563,7 +2596,15 @@ int LbBullfrogMain(unsigned short argc, char *argv[])
     // Setup polyscans
     setup_bflib_render();
     // View the legal screen
-    if (!setup_screen_mode_zero(get_frontend_vidmode()))
+    TbBool display_ok = (setup_screen_mode_zero(get_frontend_vidmode()) != Lb_SCREEN_MODE_INVALID);
+    if (!display_ok && requested_renderer_type != RENDERER_SOFTWARE)
+    {
+        PlatformManager_DestroyWindow();
+        RendererReportSoftwareFallback("the game window could not be created for OpenGL");
+        requested_renderer_type = RENDERER_SOFTWARE;
+        display_ok = (setup_screen_mode_zero(get_frontend_vidmode()) != Lb_SCREEN_MODE_INVALID);
+    }
+    if (!display_ok)
     {
         ERRORLOG("Unable to set display mode for legal screen");
         LbErrorLogClose();
@@ -2572,18 +2613,9 @@ int LbBullfrogMain(unsigned short argc, char *argv[])
 
     // OpenGL is the default, and a machine without OpenGL 3.3 (an old GPU, a VM,
     // a broken driver) must still start the game rather than stop at a fatal
-    // error: fall back to the software renderer, which needs nothing from the GPU.
-    if (RendererInit((RendererType)requested_renderer_type) == 0)
-    {
-        if (requested_renderer_type == RENDERER_OPENGL)
-        {
-            WARNLOG("The OpenGL renderer could not start on this machine; using the software renderer instead (RENDERER=SOFTWARE in keeperfx.cfg skips this attempt)");
-            requested_renderer_type = RENDERER_SOFTWARE;
-            retval &= (RendererInit(RENDERER_SOFTWARE) != 0);
-        } else {
-            retval = false;
-        }
-    }
+    // error: RendererStartup falls back to the software renderer, which needs
+    // nothing from the GPU, after remaking the window without OpenGL.
+    retval &= (RendererStartup((RendererType)requested_renderer_type) != 0);
     RendererSettings_Load();
     PlatformManager_SetWindowTitle(PROGRAM_NAME);
     LbSetIcon(1);

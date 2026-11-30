@@ -1288,11 +1288,8 @@ TbBool clear_thing_spell_flags_f(struct Thing *thing, unsigned long spell_flags,
     && (creature_under_spell_effect(thing, CSAfF_Flying)))
     {
         clear_flag(cctrl->spell_flags, CSAfF_Flying);
-        // TODO: Strange condition regarding the fly, check why it's here?
-        if (!flag_is_set(game.conf.crtr_conf.model[thing->model].model_flags, CMF_IsDiptera))
-        {
-            clear_flag(thing->movement_flags, TMvF_Flying);
-        }
+        clear_flag(thing->movement_flags, TMvF_Flying);
+        restore_creature_flight_flag(thing);
         cleared = true;
     }
     // INVISIBILITY.
@@ -4934,6 +4931,14 @@ TbBool creature_count_below_map_limit(TbBool temp_creature)
 
 struct Thing *create_creature(struct Coord3d *pos, ThingModel model, PlayerNumber owner)
 {
+    // Only a real creature kind: a wildcard (ANY_CREATURE, ANY_DIGGER) or a bad number
+    // from a map, script or mod would index the per-model arrays (such as the dungeon's
+    // owned_creatures_of_model) past their end.
+    if ((model < 1) || (model >= game.conf.crtr_conf.model_count))
+    {
+        ERRORLOG("Cannot create creature of kind %d for player %d: no such creature kind.", (int)model, (int)owner);
+        return INVALID_THING;
+    }
     struct CreatureModelConfig *crconf = creature_stats_get(model);
     if (game.thing_lists[TngList_Creatures].count >= CREATURES_COUNT)
     {
@@ -7666,6 +7671,18 @@ struct Thing* script_get_creature_by_criteria(PlayerNumber plyr_idx, ThingModel 
             dist,
             filter, &param);
     }
+    case CSelCrit_Possessed:
+        for (NetUserId user = 0; user < MAX_NET_USERS; user++)
+        {
+            if (get_net_user_player_number(user) != plyr_idx)
+                continue;
+            if (get_user_view_type(user) != PVT_CreatureContrl)
+                continue;
+            struct Thing *thing = thing_get(get_user_state(user)->controlled_thing_idx);
+            if (thing_is_creature(thing) && creature_matches_model(thing, crmodel))
+                return thing;
+        }
+        return INVALID_THING;
     default:
         ERRORLOG("Invalid level up criteria %d", (int)criteria);
         return INVALID_THING;

@@ -57,6 +57,7 @@
 #include "thing_navigate.h"
 #include "thing_physics.h"
 
+#include "engine_textures.h"
 #include "post_inc.h"
 
 #ifdef __cplusplus
@@ -222,6 +223,7 @@ const struct NamedCommand creature_select_criteria_desc[] = {
   {"ON_FRIENDLY_GROUND",   CSelCrit_OnFriendlyGround},
   {"ON_NEUTRAL_GROUND",    CSelCrit_OnNeutralGround},
   {"ANYWHERE",             CSelCrit_Any},
+  {"POSSESSED",            CSelCrit_Possessed},
   {NULL,                   0},
 };
 
@@ -446,6 +448,10 @@ ThingModel parse_creature_name(const char *creature_name)
         if (0 == strcasecmp(creature_name, "ANY_CREATURE"))
         {
             return CREATURE_NOT_A_DIGGER; //For scripts, when we say 'ANY_CREATURE' we exclude diggers.
+        }
+        if (0 == strcasecmp(creature_name, "ANY_DIGGER"))
+        {
+            return CREATURE_DIGGER;
         }
     }
     return ret;
@@ -1622,7 +1628,7 @@ static void script_transfer_creature_check(const struct ScriptLine* scline)
 {
     long crtr_id = parse_creature_name(scline->tp[1]);
     long count = scline->np[3];
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         return;
@@ -1656,7 +1662,7 @@ static void script_transfer_creature_process(struct ScriptContext* context)
 static void change_creatures_annoyance_check(const struct ScriptLine* scline)
 {
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         return;
@@ -1693,9 +1699,10 @@ static void set_hand_rule_check(const struct ScriptLine* scline)
     long crtr_id = parse_creature_name(scline->tp[1]);
     short hr_action, hr_slot, hr_type, param;
 
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     hr_slot = get_id(rule_slot_desc, scline->tp[2]);
@@ -1750,9 +1757,10 @@ static void move_creature_check(const struct ScriptLine* scline)
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
 
     long crmodel = parse_creature_name(scline->tp[1]);
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     long select_id = parse_criteria(scline->tp[2]);
@@ -1813,9 +1821,10 @@ static void count_creatures_at_action_point_check(const struct ScriptLine* sclin
 
     PlayerNumber player_id = scline->np[1];
     long crmodel = parse_creature_name(scline->tp[2]);
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[2]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     short ap_num = scline->np[0];
@@ -2394,71 +2403,44 @@ static void set_object_configuration_check(const struct ScriptLine *scline)
     set_config_check(&objects_named_fields_set, scline, "SET_OBJECT_CONFIGURATION");
 }
 
-enum CreatureConfiguration
+TbBool get_creature_configuration_variable(const char *name, short *block, short *creatvar)
 {
-    CrtConf_NONE,
-    CrtConf_ATTRIBUTES,
-    CrtConf_ATTRACTION,
-    CrtConf_ANNOYANCE,
-    CrtConf_SENSES,
-    CrtConf_APPEARANCE,
-    CrtConf_EXPERIENCE,
-    CrtConf_JOBS,
-    CrtConf_SPRITES,
-    CrtConf_SOUNDS,
-    CrtConf_LISTEND
-};
+    static const struct {
+        short block;
+        const struct NamedCommand *desc;
+    } blocks[] = {
+        {CrtConf_ATTRIBUTES, creatmodel_attributes_commands},
+        {CrtConf_JOBS,       creatmodel_jobs_commands},
+        {CrtConf_ATTRACTION, creatmodel_attraction_commands},
+        {CrtConf_SOUNDS,     creatmodel_sounds_commands},
+        {CrtConf_SPRITES,    creature_graphics_desc},
+        {CrtConf_ANNOYANCE,  creatmodel_annoyance_commands},
+        {CrtConf_EXPERIENCE, creatmodel_experience_commands},
+        {CrtConf_APPEARANCE, creatmodel_appearance_commands},
+        {CrtConf_SENSES,     creatmodel_senses_commands},
+    };
+    for (int i = 0; i < (int)(sizeof(blocks) / sizeof(blocks[0])); i++)
+    {
+        *creatvar = get_id(blocks[i].desc, name);
+        if (*creatvar != -1)
+        {
+            *block = blocks[i].block;
+            return true;
+        }
+    }
+    return false;
+}
 
 static void set_creature_configuration_check(const struct ScriptLine* scline)
 {
     ALLOCATE_SCRIPT_VALUE(scline->command, 0);
-    short creatvar = get_id(creatmodel_attributes_commands, scline->tp[1]);
-    short block = CrtConf_ATTRIBUTES;
-    if (creatvar == -1)
+    short creatvar;
+    short block;
+    if (!get_creature_configuration_variable(scline->tp[1], &block, &creatvar))
     {
-        creatvar = get_id(creatmodel_jobs_commands, scline->tp[1]);
-        block = CrtConf_JOBS;
-        if (creatvar == -1)
-        {
-            block = CrtConf_ATTRACTION;
-            creatvar = get_id(creatmodel_attraction_commands, scline->tp[1]);
-            if (creatvar == -1)
-            {
-                block = CrtConf_SOUNDS;
-                creatvar = get_id(creatmodel_sounds_commands, scline->tp[1]);
-                if (creatvar == -1)
-                {
-                    block = CrtConf_SPRITES;
-                    creatvar = get_id(creature_graphics_desc, scline->tp[1]);
-                    if (creatvar == -1)
-                    {
-                        block = CrtConf_ANNOYANCE;
-                        creatvar = get_id(creatmodel_annoyance_commands, scline->tp[1]);
-                        if (creatvar == -1)
-                        {
-                            block = CrtConf_EXPERIENCE;
-                            creatvar = get_id(creatmodel_experience_commands, scline->tp[1]);
-                            if (creatvar == -1)
-                            {
-                                block = CrtConf_APPEARANCE;
-                                creatvar = get_id(creatmodel_appearance_commands, scline->tp[1]);
-                                if (creatvar == -1)
-                                {
-                                    block = CrtConf_SENSES;
-                                    creatvar = get_id(creatmodel_senses_commands, scline->tp[1]);
-                                    if (creatvar == -1)
-                                    {
-                                        SCRPTERRLOG("Unknown creature configuration variable");
-                                        DEALLOCATE_SCRIPT_VALUE
-                                        return;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        SCRPTERRLOG("Unknown creature configuration variable");
+        DEALLOCATE_SCRIPT_VALUE
+        return;
     }
 
     long config_value_primary = 0, config_value_secondary = 0, config_value_tertiary = 0, config_value_quaternary = 0, config_value_quinary = 0, config_value_senary = 0;
@@ -2480,7 +2462,22 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             config_value_primary = get_rid(creatmodel_properties_commands, scline->tp[2]);
             if (scline->tp[3][0] != '\0')
             {
-                config_value_secondary = atoi(scline->tp[3]);
+                config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2528,7 +2525,22 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             // value 2: 'empty' is 'set', '1' is 'add', '0' is 'clear'.
             if (scline->tp[3][0] != '\0')
             {
-                config_value_secondary = atoi(scline->tp[3]);
+                config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2603,7 +2615,22 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             // value 2: 'empty' is 'set', '1' is 'add', '0' is 'clear'.
             if (scline->tp[3][0] != '\0')
             {
-                config_value_secondary = atoi(scline->tp[3]);
+                config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -2746,7 +2773,22 @@ static void set_creature_configuration_check(const struct ScriptLine* scline)
             // value 2: 'empty' is 'set', '1' is 'add', '0' is 'clear'.
             if (scline->tp[3][0] != '\0')
             {
-                config_value_secondary = atoi(scline->tp[3]);
+                config_value_secondary = get_rid(script_boolean_desc, scline->tp[3]);
+                if (config_value_secondary == -1)
+                {
+                    // A positive number other than 1 keeps the meaning it had when this was
+                    // atoi(). A negative one or any other word is refused rather than acted on
+                    // as -1, which would set a property or replace the whole set of flags.
+                    char *end;
+                    long num = strtol(scline->tp[3], &end, 10);
+                    if ((end == scline->tp[3]) || (*end != '\0') || (num < 0))
+                    {
+                        SCRPTERRLOG("Unknown value '%s' for %s, expected 0/1, ON/OFF, YES/NO or TRUE/FALSE", scline->tp[3], scline->tp[1]);
+                        DEALLOCATE_SCRIPT_VALUE
+                        return;
+                    }
+                    config_value_secondary = num;
+                }
             }
             else
             {
@@ -4322,7 +4364,7 @@ static void level_up_players_creatures_check(const struct ScriptLine* scline)
     long crmodel = parse_creature_name(scline->tp[1]);
     char count = scline->np[2];
 
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE
@@ -4395,9 +4437,10 @@ static void use_spell_on_creature_check(const struct ScriptLine* scline)
 {
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     long select_id = parse_criteria(scline->tp[2]);
@@ -4447,9 +4490,10 @@ static void use_spell_on_players_creatures_check(const struct ScriptLine *scline
 {
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     const char *mag_name = scline->tp[2];
@@ -4510,7 +4554,7 @@ static void use_power_on_players_creatures_check(const struct ScriptLine* scline
         }
     }
 
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE
@@ -6070,7 +6114,7 @@ static void set_creature_max_level_check(const struct ScriptLine* scline)
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     short crtr_id = parse_creature_name(scline->tp[1]);
     short crtr_lvl = scline->np[2];
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unable to manipulate max level of creature '%s', creature doesn't exist.", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE
@@ -6288,8 +6332,7 @@ static void change_slab_texture_process(struct ScriptContext* context)
     else
     {
         SlabCodedCoords slb_num = get_slab_number(context->value->shorts[0], context->value->shorts[1]);
-        game.slab_ext_data[slb_num] = context->value->bytes[4];
-        game.slab_ext_data_initial[slb_num] = context->value->bytes[4];
+        set_slab_texture_set(slb_num, context->value->bytes[4], true);
     }
 }
 
