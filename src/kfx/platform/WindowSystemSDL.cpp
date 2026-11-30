@@ -545,6 +545,9 @@ void WindowSystemSDL::DestroyWindow()
     m_window = nullptr;
     m_keepComposited = false;
     m_desktopFullscreenOnly = false;
+    // The next window may be a different one (the software renderer's after an
+    // OpenGL failure): ask the display again rather than trust this one's answer.
+    m_vrr_cached = false;
 }
 
 std::unique_ptr<IGLContext> WindowSystemSDL::CreateGLContext()

@@ -2049,9 +2049,10 @@ static short process_command_line(unsigned short argc, char *argv[])
   level_num = LEVELNUMBER_ERROR;
   TbBool one_player_mode = 0;
   narg = 1;
-#ifndef NDEBUG
-  GLStartupOptions_Get().debug_context = true;
-#endif
+  // No OpenGL debug context unless -gldebug asks for one. This build defines
+  // DEBUG but never NDEBUG (the asserts stay on), so an NDEBUG test here would
+  // give every player a slower, synchronous debug context and a log full of
+  // the driver's notes.
   char bad_params[TEXT_BUFFER_LENGTH] = "\0";
   while ( narg < argc )
   {

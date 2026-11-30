@@ -108,11 +108,10 @@ const char* RendererGetInitFailureReason(void)
 
 void RendererReportSoftwareFallback(const char* reason)
 {
-    GLERR("OpenGL could not start: %s. Switched to the software renderer.", reason);
-    char message[512];
-    snprintf(message, sizeof(message),
-             "OpenGL could not start on this system (%s). Using the software renderer.", reason);
-    error_dialog(__func__, 1, message);
+    // A log line, not a message box: OpenGL is the default, so a machine without
+    // OpenGL 3.3 would otherwise stop at a dialog on every start.
+    WARNLOG("OpenGL could not start on this machine (%s); using the software renderer instead "
+            "(RENDERER=SOFTWARE in keeperfx.cfg skips this attempt)", reason);
 }
 
 int RendererStartup(RendererType type)
