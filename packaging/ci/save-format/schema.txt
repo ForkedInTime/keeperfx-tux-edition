@@ -1,4 +1,4 @@
-format 1.12
+format 1.13
 ActionPoint.activated u16 - save,sync
 ActionPoint.exists bool8 - save,sync
 ActionPoint.mappos struct:Coord2d - save,sync
@@ -913,6 +913,7 @@ PacketSaveHead.level_num u32 - save,sync
 PacketSaveHead.map_checksums u32 [17] save,sync
 PacketSaveHead.players_comp u16 - save,sync
 PacketSaveHead.players_exist u16 - save,sync
+PacketSaveHead.players_keeper u16 - save,sync
 PacketSaveHead.players_seat u16 - save,sync
 PacketSaveHead.recording_user i8 - save,sync
 PacketSaveHead.timestamp i64 - save,sync
