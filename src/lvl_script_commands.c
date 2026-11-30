@@ -1628,7 +1628,7 @@ static void script_transfer_creature_check(const struct ScriptLine* scline)
 {
     long crtr_id = parse_creature_name(scline->tp[1]);
     long count = scline->np[3];
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         return;
@@ -1662,7 +1662,7 @@ static void script_transfer_creature_process(struct ScriptContext* context)
 static void change_creatures_annoyance_check(const struct ScriptLine* scline)
 {
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         return;
@@ -1699,9 +1699,10 @@ static void set_hand_rule_check(const struct ScriptLine* scline)
     long crtr_id = parse_creature_name(scline->tp[1]);
     short hr_action, hr_slot, hr_type, param;
 
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     hr_slot = get_id(rule_slot_desc, scline->tp[2]);
@@ -1756,9 +1757,10 @@ static void move_creature_check(const struct ScriptLine* scline)
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
 
     long crmodel = parse_creature_name(scline->tp[1]);
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     long select_id = parse_criteria(scline->tp[2]);
@@ -1819,9 +1821,10 @@ static void count_creatures_at_action_point_check(const struct ScriptLine* sclin
 
     PlayerNumber player_id = scline->np[1];
     long crmodel = parse_creature_name(scline->tp[2]);
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[2]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     short ap_num = scline->np[0];
@@ -4301,7 +4304,7 @@ static void level_up_players_creatures_check(const struct ScriptLine* scline)
     long crmodel = parse_creature_name(scline->tp[1]);
     char count = scline->np[2];
 
-    if (crmodel == CREATURE_NONE)
+    if ((crmodel < 0) || (crmodel == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE
@@ -4374,9 +4377,10 @@ static void use_spell_on_creature_check(const struct ScriptLine* scline)
 {
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     long select_id = parse_criteria(scline->tp[2]);
@@ -4426,9 +4430,10 @@ static void use_spell_on_players_creatures_check(const struct ScriptLine *scline
 {
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     long crtr_id = parse_creature_name(scline->tp[1]);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
+        DEALLOCATE_SCRIPT_VALUE
         return;
     }
     const char *mag_name = scline->tp[2];
@@ -4489,7 +4494,7 @@ static void use_power_on_players_creatures_check(const struct ScriptLine* scline
         }
     }
 
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE
@@ -6049,7 +6054,7 @@ static void set_creature_max_level_check(const struct ScriptLine* scline)
     ALLOCATE_SCRIPT_VALUE(scline->command, scline->np[0]);
     short crtr_id = parse_creature_name(scline->tp[1]);
     short crtr_lvl = scline->np[2];
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unable to manipulate max level of creature '%s', creature doesn't exist.", scline->tp[1]);
         DEALLOCATE_SCRIPT_VALUE

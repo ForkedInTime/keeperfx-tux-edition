@@ -4931,6 +4931,14 @@ TbBool creature_count_below_map_limit(TbBool temp_creature)
 
 struct Thing *create_creature(struct Coord3d *pos, ThingModel model, PlayerNumber owner)
 {
+    // Only a real creature kind: a wildcard (ANY_CREATURE, ANY_DIGGER) or a bad number
+    // from a map, script or mod would index the per-model arrays (such as the dungeon's
+    // owned_creatures_of_model) past their end.
+    if ((model < 1) || (model >= game.conf.crtr_conf.model_count))
+    {
+        ERRORLOG("Cannot create creature of kind %d for player %d: no such creature kind.", (int)model, (int)owner);
+        return INVALID_THING;
+    }
     struct CreatureModelConfig *crconf = creature_stats_get(model);
     if (game.thing_lists[TngList_Creatures].count >= CREATURES_COUNT)
     {

@@ -2030,8 +2030,22 @@ void reset_hand_rules(void)
 
 void script_set_hand_rule(PlayerNumber plyr_idx, long crtr_id,long hand_rule_action,long hand_rule_slot,long hand_rule_type,long param)
 {
-    long crtr_id_start = ((crtr_id == CREATURE_ANY) || (crtr_id == CREATURE_NOT_A_DIGGER)) ? 0 : crtr_id;
-    long crtr_id_end = ((crtr_id == CREATURE_ANY) || (crtr_id == CREATURE_NOT_A_DIGGER)) ? CREATURE_TYPES_MAX : crtr_id + 1;
+    const TbBool wildcard = (crtr_id == CREATURE_ANY) || (crtr_id == CREATURE_NOT_A_DIGGER) || (crtr_id == CREATURE_DIGGER);
+    // The rules are a per-kind array: a single kind must be one that exists, or a script,
+    // Lua or a mod naming an unknown or out-of-range one would write past its end.
+    if (!wildcard && ((crtr_id < 0) || (crtr_id >= game.conf.crtr_conf.model_count)))
+    {
+        ERRORLOG("Cannot set a hand rule for creature kind %ld: no such creature kind.", crtr_id);
+        return;
+    }
+    // Lua passes the slot through as a plain number.
+    if ((hand_rule_slot < 0) || (hand_rule_slot >= HAND_RULE_SLOTS_COUNT))
+    {
+        ERRORLOG("Cannot set hand rule slot %ld: slots are 0 to %d.", hand_rule_slot, HAND_RULE_SLOTS_COUNT - 1);
+        return;
+    }
+    long crtr_id_start = wildcard ? 0 : crtr_id;
+    long crtr_id_end = wildcard ? CREATURE_TYPES_MAX : crtr_id + 1;
 
     struct Dungeon* dungeon;
 
@@ -2042,6 +2056,13 @@ void script_set_hand_rule(PlayerNumber plyr_idx, long crtr_id,long hand_rule_act
         if (crtr_id == CREATURE_NOT_A_DIGGER)
         {
             if (creature_kind_is_for_dungeon_diggers_list(plyr_idx,ci))
+            {
+                continue;
+            }
+        } else
+        if (crtr_id == CREATURE_DIGGER)
+        {
+            if (!creature_kind_is_for_dungeon_diggers_list(plyr_idx,ci))
             {
                 continue;
             }

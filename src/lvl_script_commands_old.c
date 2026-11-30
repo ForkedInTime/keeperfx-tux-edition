@@ -732,7 +732,7 @@ static void command_kill_creature(long plr_range_id, const char *crtr_name, cons
         return;
   }
   long crtr_id = parse_creature_name(crtr_name);
-  if (crtr_id == CREATURE_NONE) {
+  if ((crtr_id < 0) || (crtr_id == CREATURE_NONE)) {
     SCRPTERRLOG("Unknown creature, '%s'", crtr_name);
     return;
   }
@@ -754,7 +754,7 @@ static void command_level_up_creature(long plr_range_id, const char *crtr_name, 
         return;
     }
     ThingModel crtr_id = parse_creature_name(crtr_name);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", crtr_name);
         return;
@@ -789,7 +789,7 @@ static void command_use_power_on_creature(long plr_range_id, const char *crtr_na
     return;
   }
   ThingModel crtr_id = parse_creature_name(crtr_name);
-  if (crtr_id == CREATURE_NONE) {
+  if ((crtr_id < 0) || (crtr_id == CREATURE_NONE)) {
     SCRPTERRLOG("Unknown creature, '%s'", crtr_name);
     return;
   }
@@ -995,7 +995,7 @@ static void command_change_creature_owner(long origin_plyr_idx, const char *crtr
 {
     SCRIPTDBG(11, "Starting");
     long crtr_id = parse_creature_name(crtr_name);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", crtr_name);
         return;
@@ -1077,7 +1077,7 @@ static void command_use_spell_on_creature(long plr_range_id, const char *crtr_na
         return;
     }
     long crtr_id = parse_creature_name(crtr_name);
-    if (crtr_id == CREATURE_NONE)
+    if ((crtr_id < 0) || (crtr_id == CREATURE_NONE))
     {
         SCRPTERRLOG("Unknown creature, '%s'", crtr_name);
         return;
