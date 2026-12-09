@@ -1349,6 +1349,9 @@ static int lua_Set_door_configuration(lua_State *L)
 static int lua_Set_object_configuration(lua_State *L)
 {
     ThingModel model = luaL_checkNamedCommand(L, 1, object_desc);
+    // A number is passed through unchecked, and the stats lookup only bounds it above.
+    if ((model < 0) || (model >= game.conf.object_conf.object_types_count))
+        return luaL_argerror(L, 1, "invalid object model");
     struct ObjectConfigStats *objst = get_object_model_stats(model);
     uint32_t old_collision_flags = objst->collision_flags;
     MapCoordDelta old_size_xy = objst->size_xy;
@@ -1361,6 +1364,9 @@ static int lua_Set_object_configuration(lua_State *L)
 static int lua_Set_trap_configuration(lua_State *L)
 {
     ThingModel model = luaL_checkNamedCommand(L, 1, trap_desc);
+    // A number is passed through unchecked, and the stats lookup only bounds it above.
+    if ((model < 0) || (model >= game.conf.trapdoor_conf.trap_types_count))
+        return luaL_argerror(L, 1, "invalid trap model");
     struct TrapConfigStats *trapst = get_trap_model_stats(model);
     uint32_t old_collision_flags = trapst->collision_flags;
     MapCoordDelta old_size_xy = trapst->size_xy;
