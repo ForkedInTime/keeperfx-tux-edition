@@ -1378,12 +1378,23 @@ TbBool script_parse_computer_player_mode(const char *mode, char *player_type, un
 
 void script_set_computer_player(PlayerNumber plyr_idx, char player_type, char model, unsigned char control)
 {
+    // Lua hands over any number it is given; only real keeper slots can change hands.
+    if ((plyr_idx < 0) || (plyr_idx >= PLAYERS_COUNT)) {
+        SCRPTWRNLOG("Tried to set up invalid player %d", (int)plyr_idx);
+        return;
+    }
     if (player_is_neutral(plyr_idx)) {
         return;
     }
     struct PlayerInfo* player = get_player(plyr_idx);
     if ((control == SPCtrl_Human) && (get_player_primary_user(player) < 0)) {
         SCRPTWRNLOG("Tried to hand player %d back to a human, but no human is seated there", (int)plyr_idx);
+        return;
+    }
+    // Already in human hands: nothing to hand back. Going on would reset every
+    // creature's job each time a repeated or conditional script line runs.
+    if ((control == SPCtrl_Human) && (player->player_type == PT_Keeper)
+        && ((player->allocflags & PlaF_Allocated) != 0) && ((player->allocflags & PlaF_CompCtrl) == 0)) {
         return;
     }
     if (player_type == PT_Roaming) {
@@ -1397,15 +1408,42 @@ void script_set_computer_player(PlayerNumber plyr_idx, char player_type, char mo
         script_support_setup_player_as_zombie_keeper(plyr_idx);
     } else {
         if (control == SPCtrl_Human) {
+            // Whatever the script's AI was carrying goes down, as when a player
+            // switches the assistant off (toggle_computer_player).
+            struct Computer2 *comp = get_computer_player(plyr_idx);
+            struct Thing *heldtng = thing_get(comp->held_thing_idx);
+            if (thing_exists(heldtng) && thing_is_picked_up(heldtng)) {
+                queue_held_thing_drop(plyr_idx, heldtng);
+            }
+            comp->held_thing_idx = 0;
+            // A keeper switched OFF earlier comes back: find its hearts again (the
+            // computer path does too), keeping the old position if the heart is gone.
+            TbBool was_allocated = ((player->allocflags & PlaF_Allocated) != 0);
             player->allocflags |= PlaF_Allocated | PlaF_Seat;
             player->allocflags &= ~PlaF_CompCtrl;
             player->player_type = PT_Keeper;
+            if (!was_allocated) {
+                init_player_start(player, true);
+            }
+            // The script's AI model is also what the assistant button runs: give the
+            // player back the assistant they chose, as at game start
+            // (setup_computer_players2). Reads only the synced UserState.
+            const struct UserState *ustate = get_player_primary_user_state(player);
+            if (!user_state_invalid(ustate)) {
+                setup_a_computer_player(plyr_idx, get_computer_assist_model(ustate->prefs[UPref_StartingComputerAssistantKind]));
+            }
         } else {
             script_support_setup_player_as_computer_keeper(plyr_idx, model);
         }
         struct Dungeon* dungeon = get_dungeon(plyr_idx);
         dungeon->turns_between_entrance_generation = player->generate_speed;
-        init_creature_states_for_player(plyr_idx);
+        // Handing back to a human leaves the creatures at what they are doing: the
+        // AI's orders are ordinary jobs, a turn-0 hand-back follows a computer setup
+        // that already initialised every creature, and a reset now could give a job
+        // to the creature the AI's hand is about to drop.
+        if (control != SPCtrl_Human) {
+            init_creature_states_for_player(plyr_idx);
+        }
         post_init_player(player);
     }
     recalculate_player_creature_digger_lists(plyr_idx);
