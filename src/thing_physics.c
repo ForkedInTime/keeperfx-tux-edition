@@ -820,6 +820,7 @@ static struct Thing *find_barrier_covering_area(const struct SubtileArea *area, 
     for (MapSubtlCoord stl_y = area->y_beg - barrier_search_margin; stl_y <= area->y_end + barrier_search_margin; stl_y++) {
         for (MapSubtlCoord stl_x = area->x_beg - barrier_search_margin; stl_x <= area->x_end + barrier_search_margin; stl_x++) {
             ThingIndex i = get_mapwho_thing_index(get_map_block_at(stl_x, stl_y));
+            unsigned long k = 0;
             while (i != 0) {
                 struct Thing *thing = thing_get(i);
                 if (thing_is_invalid(thing)) {
@@ -828,6 +829,12 @@ static struct Thing *find_barrier_covering_area(const struct SubtileArea *area, 
                 i = thing->next_on_mapblk;
                 if ((get_collision_flags(thing) != 0) && barrier_overlaps_area(thing, area) && accept(thing, context)) {
                     return thing;
+                }
+                // A damaged chain must not hang the game, as in every other mapwho walk.
+                k++;
+                if (k > THINGS_COUNT) {
+                    ERRORLOG("Infinite loop detected when sweeping things list");
+                    break;
                 }
             }
         }

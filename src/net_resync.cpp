@@ -39,6 +39,7 @@
 #include "net_checksum_turn.h"
 #include "net_spectator.h"
 #include "ariadne_update.h"
+#include "thing_physics.h"
 #include "keeperfx.hpp"
 #include "kjm_input.h"
 #include "kfx/save/core/save_resync.h"
@@ -564,6 +565,10 @@ static TbBool apply_resync_game_data(const char * full_resync_data, size_t full_
     if (!apply_resync_config(section_data[RSec_Config], section_len[RSec_Config])) {
         return false;
     }
+    // The barrier cache is per process, not game state: rebuild it from the
+    // configuration just received, or path and sight checks read this client's old
+    // one until the turn changes (the restore branch below never rebuilds it).
+    refresh_barrier_search_margin();
     if (navigation_size != 0) {
         transfer_navigation_state((char *)full_resync_data + offset, NavigationState_Restore);
     } else {
