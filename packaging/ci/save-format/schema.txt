@@ -1,4 +1,4 @@
-format 1.13
+format 1.17
 ActionPoint.activated u16 - save,sync
 ActionPoint.exists bool8 - save,sync
 ActionPoint.mappos struct:Coord2d - save,sync
@@ -268,6 +268,8 @@ CreatureControl.bloody_footsteps_turns u8 - save,sync
 CreatureControl.called_to_arms bool8 - save,sync
 CreatureControl.casted_spells struct:CastedSpellData [5] save,sync
 CreatureControl.cleanse_flags u32 - save,sync
+CreatureControl.collided_barrier_creation_turn u32 - save,sync
+CreatureControl.collided_barrier_idx u16 - save,sync
 CreatureControl.collided_door_subtile i32 - save,sync
 CreatureControl.combat_flags u8 - save,sync
 CreatureControl.conscious_back_turns i16 - save,sync

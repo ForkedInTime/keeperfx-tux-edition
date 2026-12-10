@@ -287,6 +287,9 @@ struct PlayerRange luaL_checkPlayerRange(lua_State *L, int index)
     struct PlayerRange playerRange = {0,0};
 
     long plr_range_id = luaL_checkPlayerRangeId(L,index);
+    if (plr_range_id < 0) {
+        luaL_argerror(L, index, "expected a valid player");
+    }
 
     if (plr_range_id == ALL_PLAYERS)
     {
@@ -418,7 +421,47 @@ void luaL_checkMessageIcon(lua_State *L, int index, char* type, short* id)
     }
 
     luaL_argerror(L, index, "Message icon param not recognised");
-    
+
+}
+
+/* The icon of an objective or information message: a name from an icons.json file
+ * or a panel sprite number, read exactly as DISPLAY_INFORMATION's icon argument
+ * (get_custom_icon_from_value). The chat-icon reader above is the wrong one here: it
+ * turns creature, player, room and query names into their own small ids, which the
+ * message panel then draws as unrelated panel sprites. Absent, nil, "" or "None"
+ * keep the message kind's own icon (-1). */
+short luaL_optCustomIcon(lua_State *L, int index)
+{
+    int32_t id;
+    int type = lua_type(L, index);
+    if ((type == LUA_TNONE) || (type == LUA_TNIL))
+        return -1;
+    if (type == LUA_TNUMBER) {
+        lua_Integer num = lua_tointeger(L, index);
+        if (num < 0)
+            return -1;
+        id = (num > INT32_MAX) ? INT32_MAX : (int32_t)num;
+    } else if (type == LUA_TSTRING) {
+        const char *icon_text = lua_tostring(L, index);
+        if ((icon_text[0] == '\0') || (strcasecmp(icon_text, "None") == 0))
+            return -1;
+        // An unknown name gives bad_icon_id, drawn as the missing-icon marker, as
+        // it is for a map script.
+        id = get_icon_id(icon_text);
+    } else {
+        // A creature, player or anything else: the message still shows, with its
+        // kind's own icon, rather than the script stopping here.
+        WARNLOG("Lua message icon argument %d is a %s, not an icon name or number; the default icon is used",
+            index, lua_typename(L, type));
+        return -1;
+    }
+    if (id < 0)
+        return -1;
+    if (id > INT16_MAX) {
+        WARNLOG("Lua message icon %ld is out of range; the missing-icon marker is used", (long)id);
+        return bad_icon_id;
+    }
+    return (short)id;
 }
 
 long luaL_checkIcon(lua_State *L, int index)

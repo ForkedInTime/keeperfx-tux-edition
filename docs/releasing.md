@@ -164,6 +164,25 @@ payload *after* the upstream release overlay. `-f Makefile` matters: a bare
 `make` is forwarded to `linux.mk` by the GNUmakefile. The AUR data package is
 cut from the release archive, so it inherits the regenerated artwork.
 
+## Campaign files the team adds by hand
+
+Some of what the team ships is in none of its repositories. Heroes' Journey
+(#5633) is the first: its `.cfg` and scripts are in `campgns/`, but its maps, land
+views and sounds, and the sprite zips `fxdata/cat.zip` and `fxdata/firefly.zip`
+that #5633 made required, go into the team's package by hand.
+
+Both payload workflows run `packaging/ci/add-heroes-journey.sh`, which downloads
+them from the campaign author's `hjourney.zip` on #5633 and from
+`dkfans/customsprites` at a pinned commit, and checks each against a pinned
+sha256. A failed download or a changed file fails the build on purpose, because a
+payload quietly built without them would hide the campaign. To take a newer
+version, update the pins in the script. Once the team's stable release data
+carries these files, the script leaves them alone.
+
+`packaging/ci/prune-incomplete-campaigns.sh` runs after the overlays. It drops the
+`.cfg` of any campaign whose first map the payload lacks, so the menu never offers
+a campaign that cannot start.
+
 ## Why the AUR only gets stable
 
 `publish-aur.yml` skips any tag ending in `-alpha` or `-prototype`.

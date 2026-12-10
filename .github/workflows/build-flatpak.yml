@@ -68,10 +68,10 @@ jobs:
       - name: Graft era-independent helpers from the workflow's branch
         run: |
           git fetch -q origin alpha
-          for f in packaging/ci/prune-payload.sh docs/launcher-auto-file-removal.txt; do
+          for f in packaging/ci/prune-payload.sh packaging/ci/prune-incomplete-campaigns.sh packaging/ci/add-heroes-journey.sh docs/launcher-auto-file-removal.txt; do
             [ -e "$f" ] || git checkout FETCH_HEAD -- "$f" 2>/dev/null || true
           done
-          ls -l packaging/ci/prune-payload.sh docs/launcher-auto-file-removal.txt || true       # full history, so the build number (git commit count) is correct
+          ls -l packaging/ci/prune-payload.sh packaging/ci/prune-incomplete-campaigns.sh packaging/ci/add-heroes-journey.sh docs/launcher-auto-file-removal.txt || true       # full history, so the build number (git commit count) is correct
 
       # Cloned before the cache steps below, which hash files from inside it.
       - name: Clone the launcher (its packaging/ drives the Flatpak manifest)
@@ -315,6 +315,11 @@ jobs:
               cp -rf "../pkg/$d/." "$P/$d/"
             fi
           done
+          # Heroes' Journey's maps, land views, sounds and the two sprite zips it made
+          # required (#5633): no repository carries them, so they are fetched, pinned by
+          # checksum. Before the overlay below, so this repo's campaign scripts win; does
+          # nothing for a tag older than the campaign.
+          ../packaging/ci/add-heroes-journey.sh "$P" upstream
           # Overlay the freshly-built engine's game data over the downloaded payload.
           # This step was missing entirely here, so the Flatpak never even received the
           # config fix the AppImage got: every payload is assembled from the PREVIOUS
@@ -343,6 +348,10 @@ jobs:
           # Fonts are re-applied AFTER the overlay: they live in fxdata/ but are
           # generated, not part of config/, so the overlay would otherwise remove them.
           cp -f ../tools/fxfontmaker/*.fxfont "$P/fxdata/"
+          # A campaign whose maps the payload does not hold is not offered. The team adds
+          # some campaigns' maps to its own package by hand (Heroes' Journey, #5633), but
+          # the .cfg arrives with the campgns/ overlay above and the menu lists every one.
+          ../packaging/ci/prune-incomplete-campaigns.sh "$P"
           # Drop files upstream has retired. The payload is assembled by overlaying onto
           # the PREVIOUS release's payload, so nothing is ever removed and obsolete data
           # accumulates release after release -- 555 files, 16 MiB by this point. The
