@@ -46,3 +46,13 @@ f5bcdf10e468 f75ddc07b5c5 skip multi-user only: refuses a creature another user 
 1b8545219ed0 caa8cc5dd5c9 skip feature: client-side hand; the empty-hand test reads the local user's predicted hand (ustate->num_things_in_hand) instead of power_hand_is_empty, the roomspace call takes ustate
 1b8545219ed0 41def8288dcc skip its hunks here are the exact reverse of caa8cc5dd (the team's merge accident); the rest is co-op pickup of a possessed creature, a feature
 1b8545219ed0 97cb084dade9 skip the re-landing of caa8cc5dd; its hunks here are identical to caa8cc5dd's
+
+# --- The 2026-11-29 and 2026-12-07 syncs (24dc02dc8, 71798f6ee) against the same early ports ---
+
+# None repairs an early port: each touches one of its functions for a feature or refactor of its own.
+# Alpha carries all five; stable from 2026-12-22 is cut from alpha.
+f5bcdf10e468 aacd7b48d8b8 skip PR 5650 is a refactor here: the loop's three tests (user present, player exists, not computer-controlled) become user_controls_player(), the same tests in one helper; the possession-camera branch is unchanged
+ddd6fccc82a8 b44cf66f39f2 skip PR 5637, a feature (load only the tile sets a level uses): load_texture_map_file -> texture_sets_load_for_level and texture_sets_reconcile after a rewind restore, both for its on-demand sets; rederive_local_state is untouched
+ddd6fccc82a8 ed104dc7c595 skip PR 5639, a feature (software renderer when OpenGL cannot start); the early port's only LbBullfrogMain hunk is trailing whitespace
+ddd6fccc82a8 34484e9fc968 skip PR 5655, a feature: Load calls lua_on_game_load() after GAME_LOADED; the early port's change to Load (panel map update moved into rederive_local_state) is untouched
+41485e917900 2b61807fc35c skip the flight block of clear_thing_spell_flags_f, the light fix is the light block: flight wearing off grounded natural flyers, a bug of its own that 6109 has and the early port did not cause
