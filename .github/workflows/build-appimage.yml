@@ -328,6 +328,10 @@ jobs:
               cp -rf "../pkg/$d/." "$P/$d/"
             fi
           done
+          # Heroes' Journey's maps, land views, sounds and the two sprite zips it made
+          # required (#5633): no repository carries them, so they are fetched, pinned by
+          # checksum. Before the overlay below, so this repo's campaign scripts win.
+          ../packaging/ci/add-heroes-journey.sh "$P" upstream
           # Overlay the freshly-built engine's game data over the downloaded payload.
           # This overlay is what stops the payload freezing: it never received the
           # config fix the AppImage got: every payload is assembled from the PREVIOUS
