@@ -30,18 +30,24 @@ struct ObjectConfigStats;
 #define SPRITE_LAST_LEVEL -1
 #define CUSTOM_ENSIGN_BASE 50
 
+/* Custom sprites are numbered in this order, and a thing's anim_sprite is saved as that number. A
+ * zip added anywhere but the end renumbers every zip after it, so objects in a game saved before
+ * the change come back drawing some other sprite (cat.zip, inserted second by the team's #5633, did
+ * that to every fern, statue, mushroom and the like). New zips go at the end; keep it so when a
+ * sync brings a new one. Sprite zips of campaigns, maps and mods load after all of these, so any
+ * new zip here still renumbers theirs: the shipped payload carries none, third-party ones do. */
 static const char * const required_sprite_zips[] = {
     "colored_sprites.zip",
-    "cat.zip",
     "creatures.zip",
     "decorative_objects.zip",
     "druid.zip",
     "effects.zip",
-    "firefly.zip",
     "maiden.zip",
     "natural_features.zip",
     "time_mage.zip",
     "trapsdoors.zip",
+    "cat.zip",
+    "firefly.zip",
 };
 
 #define REQUIRED_SPRITE_ZIP_COUNT (sizeof(required_sprite_zips) / sizeof(required_sprite_zips[0]))
