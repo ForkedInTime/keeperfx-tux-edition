@@ -39,13 +39,24 @@ using offset_list = std::vector<std::pair<uint32_t, size_t>>;
 bool load_index_file(TbSpriteSheet & sheet, offset_list & offsets, const char * filename)
 {
     const auto fname = modify_data_load_filename_function(filename);
-    const size_t index_size = LbFileLengthRnc(fname);
-    if (index_size <= 0) return false;
+    // -1 when the file can't be opened. Kept in a size_t, that was a huge length, the allocation below
+    // threw and load_spritesheet() logged it; say it here instead.
+    const long file_len = LbFileLengthRnc(fname);
+    if (file_len < 0) {
+        ERRORLOG("Can't open sprite index %s", fname);
+        return false;
+    }
+    const size_t index_size = (size_t)file_len;
     const size_t entry_size = sizeof(sprite_entry);
-    if (entry_size == 0) return false;
-    if ((index_size % entry_size) != 0) return false;
     const size_t num_sprites = index_size / entry_size;
     if (num_sprites == 0) return false;
+    // A .tab is a whole number of entries. One with bytes left over (a mod's, by hand) used to load,
+    // its stray bytes written past the end of the entry buffer; it still loads: the file goes into a
+    // buffer of its own size, the whole entries are read and the rest is only reported.
+    if ((index_size % entry_size) != 0) {
+        WARNLOG("Sprite index %s ends in %d stray byte(s) after its %d entries", fname,
+            (int)(index_size % entry_size), (int)num_sprites);
+    }
     std::vector<uint8_t> raw(index_size);
     if (LbFileLoadAt(fname, raw.data()) != (long)index_size) return false;
     sheet.sprites.reserve(num_sprites);
