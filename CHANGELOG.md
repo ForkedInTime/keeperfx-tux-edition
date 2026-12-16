@@ -4,6 +4,78 @@ This tracks the changes in *this* fork on top of the KeeperFX team's `master`.
 Version numbers follow the engine build (`<major>.<minor>.<release>.<build>`), with
 `alpha` appended on the alpha channel and nothing appended on the stable one.
 
+## 1.4.0.6328 — 2026-12-15 — alpha
+
+**Heroes' Journey, the KeeperFX team's new campaign, comes with the game.** Its fifteen levels are on the
+campaign menu. The team keeps its maps, land views and movies in no repository (they add them to their own
+package by hand), so every build of this edition adds them from the team's own files, pinned by checksum,
+and its spells work after a saved game is loaded too.
+
+On top of the 1.4.0.6293 alpha: the team's work from 30 November to 15 December (eleven changes, one of them
+for their Windows build only) and this edition's fixes to it. This is the candidate for the December stable.
+
+**From the team**
+- **Heroes' Journey** above, with the objects and scripts it brings.
+- **Solid objects and traps, for map makers:** `Collision` in `objects.cfg` and `trapdoor.cfg` makes a thing
+  block creatures, shots or sight, and `Destructible` lets an object be destroyed. Nothing shipped sets them,
+  so stock levels play as before.
+- **Map scripts:** `COMPUTER_PLAYER` with `HUMAN` hands a keeper back to its player; Lua's quick messages and
+  objectives take an icon; Lua scripts can act when a game is saved and loaded; a power or trap that runs a
+  function of the level's Lua script works after a save is loaded (Heroes' Journey's spells did nothing).
+- **The view no longer scrolls to the map's corner at level start** when the mouse had not moved over the
+  new window yet.
+- Byte-order fixes in the file readers, and the shared parts of the team's new macOS build; its platform
+  files are not in this edition.
+
+**From this edition**
+- **Decorations in your saved games keep their look.** The custom sprite numbers come from the order the
+  game loads its sprite archives in, and the team put Heroes' Journey's two new archives near the front of
+  the list. Every custom sprite after them moved, and in a game saved before them each decoration tried (a fern, a statue,
+  a mushroom, cattails) drew as something else. They load last here, and those saves draw as they did.
+- **A campaign whose maps a build lacks is not offered.** The menu lists every campaign it finds a `.cfg`
+  for, so a build without the hand-added maps would have offered Heroes' Journey and failed when it was
+  picked; such a campaign is left off.
+- **Handing keepers back to their players.** The team's `COMPUTER_PLAYER ... HUMAN` left each player's
+  assistant running the computer's full AI instead of the assistant they chose, reset every creature's job
+  each time the line ran, and left a keeper switched off before without its heart. The assistant is the
+  player's own again, a keeper that is already human is left alone, and the creatures keep their jobs.
+- **Lua's message icons:** the team read them as chat icons, so a creature, player or room name drew an
+  unrelated panel picture, and an explicit `nil` stopped the script. They are read as a map script's
+  `DISPLAY_INFORMATION` reads them: a name or a number, the message's own icon when there is none, and a
+  warning instead of an error for anything else.
+- **A saved game loads the same way every time.** The team's fix opens a level's script before its configs
+  on a save load, which gave the script the previous game's random seed; it gets the saved one.
+- **A damaged sprite file no longer crashes the game at start.** An index (`.tab`) pointing past the end of
+  its data crashed the game before the menu; it is refused, and `keeperfx.log` names the file. The team's
+  byte-order work refused an index with stray bytes at its end without a word in the log; here it loads
+  every whole entry and the log says what was left over. Every sprite file the game ships was checked, and
+  none is affected.
+- **Solid objects, hardened:** their search walks the map's lists with the same guard as every other walk,
+  so a damaged one can't hang the game; a multiplayer resync rebuilds what it caches; and Lua's
+  `SetObjectConfiguration` and `SetTrapConfiguration` no longer read before their tables for a negative
+  model number.
+
+**Compatibility.** Saves: format 1.17 (the team's solid objects add six fields). This alpha and 1.4.0.6293
+read each other's saves both ways; stable 1.4.0.6109 still can't open a game saved on either, and games it
+saved load here. One exception, for players of Workshop campaigns and mods that bring sprite archives of
+their own: theirs load after the game's, so in a game saved on one before this alpha, its decorations may
+draw differently; the campaigns that come with the game have none. Replays from 1.4.0.6293 play here (the
+game warns they were made with another version). Multiplayer needs the same build on both sides, as always.
+For map and mod makers: a sprite index that points past its data is now refused.
+
+Checked on clean builds of this code against one of the alpha branch before it, on hidden displays with no
+sound and multiplayer on a loopback-only network: the unit tests (14,609 and 31 checks), the save-format
+check, games saved with Must Obey running by 1.4.0.6109, by the earlier alpha and by this build loaded here
+with Must Obey still charging, and a game saved here loaded by the earlier alpha; the menu and map-view checks
+(12/12, the same engine messages as before), two players by direct connection (19/19, no desync), replays from
+this build and from the earlier alpha, and long runs of three original levels with the same engine messages
+as before. Heroes' Journey: all fifteen levels load and run with no Lua errors, its sounds and music load
+(recorded to a file), and a game of it saved, loaded from the menu and given the knight and avatar spells
+changes the creatures, where the alpha branch before the team's fix logs that the spell has no function. Decorations in a game
+saved before the new archives draw as they did, from the earlier alpha and from 1.4.0.6109. A sprite index
+with stray bytes loads with a warning and the menu draws; one pointing past its data stops the game with a
+line in the log, where the earlier alpha crashed.
+
 ## 1.4.0.6293 — 2026-11-30 — alpha
 
 **A new sound system, from the KeeperFX team.** All sound now runs beside the game instead of inside it:
