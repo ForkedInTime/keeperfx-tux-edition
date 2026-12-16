@@ -83,12 +83,36 @@ bool load_data_file(TbSpriteSheet & sheet, offset_list & offsets, const char * f
 {
     const auto num_sprites = sheet.sprites.size();
     const auto fname = modify_data_load_filename_function(filename);
-    const size_t data_size = LbFileLengthRnc(fname);
-    if (data_size <= 0) return false;
+    // -1 when the file can't be opened, as for the index.
+    const long file_len = LbFileLengthRnc(fname);
+    if (file_len < 0) {
+        ERRORLOG("Can't open sprite data %s", fname);
+        return false;
+    }
+    const size_t data_size = (size_t)file_len;
+    if (data_size == 0) return false;
+    // Offsets are 32-bit; so is the end marker below, which a larger file would wrap.
+    if (data_size > UINT32_MAX) {
+        ERRORLOG("Sprite data %s is too large for its index (%lu bytes)", fname, (unsigned long)data_size);
+        return false;
+    }
+    // A sprite runs from its offset to the next one up, the last to the end marker added below. An offset
+    // past the end of the data (a damaged index, or one that belongs to another .dat) sorted after the
+    // marker: the loop then filled the sprite one past the sheet's end and copied bytes from beyond the
+    // buffer. None of the shipped sheets has one; refuse the sheet.
+    for (size_t i = 0; i < num_sprites; ++i) {
+        if (offsets[i].first > data_size) {
+            ERRORLOG("Sprite %d in the index of %s starts at %lu, past the data's %lu bytes", (int)offsets[i].second,
+                fname, (unsigned long)offsets[i].first, (unsigned long)data_size);
+            return false;
+        }
+    }
     // figure out the size of each sprite by sorting offsets
     offsets.emplace_back(data_size, num_sprites);
+    // Equal offsets are sprites with no data. Ties go by sprite number, so the end marker (number
+    // num_sprites) stays last even next to an empty sprite at the very end; std::sort is not stable.
     std::sort(offsets.begin(), offsets.end(), [] (const auto & a, const auto & b) -> auto {
-        return a.first < b.first;
+        return (a.first < b.first) || ((a.first == b.first) && (a.second < b.second));
     });
     std::vector<unsigned char> buffer(data_size);
     if (LbFileLoadAt(fname, buffer.data()) != data_size) return false;
