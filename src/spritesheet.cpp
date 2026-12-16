@@ -3,6 +3,7 @@
 #include "bflib_filelst.h"
 #include "bflib_dernc.h"
 #include "globals.h"        // SYNCLOG
+#include "bflib_endian.h"
 #include "kfx/renderer/RendererBridge_UI.h" // RendererForgetSprites
 #include <vector>
 #include <memory>
@@ -38,19 +39,42 @@ using offset_list = std::vector<std::pair<uint32_t, size_t>>;
 bool load_index_file(TbSpriteSheet & sheet, offset_list & offsets, const char * filename)
 {
     const auto fname = modify_data_load_filename_function(filename);
-    const size_t index_size = LbFileLengthRnc(fname);
-    if (index_size <= 0) return false;
-    const size_t num_sprites = index_size / sizeof(sprite_entry);
+    // -1 when the file can't be opened. Kept in a size_t, that was a huge length, the allocation below
+    // threw and load_spritesheet() logged it; say it here instead.
+    const long file_len = LbFileLengthRnc(fname);
+    if (file_len < 0) {
+        ERRORLOG("Can't open sprite index %s", fname);
+        return false;
+    }
+    const size_t index_size = (size_t)file_len;
+    const size_t entry_size = sizeof(sprite_entry);
+    const size_t num_sprites = index_size / entry_size;
     if (num_sprites == 0) return false;
-    std::vector<sprite_entry> entries(num_sprites);
-    if (LbFileLoadAt(fname, entries.data()) != index_size) return false;
+    // A .tab is a whole number of entries. One with bytes left over (a mod's, by hand) used to load,
+    // its stray bytes written past the end of the entry buffer; it still loads: the file goes into a
+    // buffer of its own size, the whole entries are read and the rest is only reported.
+    if ((index_size % entry_size) != 0) {
+        WARNLOG("Sprite index %s ends in %d stray byte(s) after its %d entries", fname,
+            (int)(index_size % entry_size), (int)num_sprites);
+    }
+    std::vector<uint8_t> raw(index_size);
+    if (LbFileLoadAt(fname, raw.data()) != (long)index_size) return false;
     sheet.sprites.reserve(num_sprites);
     sheet.data.resize(num_sprites);
     offsets.reserve(num_sprites + 1);
     for (size_t i = 0; i < num_sprites; ++i) {
-        const auto & entry = entries[i];
-        sheet.sprites.emplace_back(TbSprite{nullptr, entry.width, entry.height});
-        offsets.emplace_back(entry.offset, i);
+        const uint8_t *p = raw.data() + i * entry_size;
+#ifdef SPRITE_FORMAT_V2
+        const uint32_t offset = read_le32(p + 0);
+        const uint16_t width  = read_le16(p + 4);
+        const uint16_t height = read_le16(p + 6);
+#else
+        const uint32_t offset = read_le32(p + 0);
+        const uint8_t  width  = p[4];
+        const uint8_t  height = p[5];
+#endif
+        sheet.sprites.emplace_back(TbSprite{nullptr, width, height});
+        offsets.emplace_back(offset, i);
     }
     return true;
 }
@@ -59,12 +83,36 @@ bool load_data_file(TbSpriteSheet & sheet, offset_list & offsets, const char * f
 {
     const auto num_sprites = sheet.sprites.size();
     const auto fname = modify_data_load_filename_function(filename);
-    const size_t data_size = LbFileLengthRnc(fname);
-    if (data_size <= 0) return false;
+    // -1 when the file can't be opened, as for the index.
+    const long file_len = LbFileLengthRnc(fname);
+    if (file_len < 0) {
+        ERRORLOG("Can't open sprite data %s", fname);
+        return false;
+    }
+    const size_t data_size = (size_t)file_len;
+    if (data_size == 0) return false;
+    // Offsets are 32-bit; so is the end marker below, which a larger file would wrap.
+    if (data_size > UINT32_MAX) {
+        ERRORLOG("Sprite data %s is too large for its index (%lu bytes)", fname, (unsigned long)data_size);
+        return false;
+    }
+    // A sprite runs from its offset to the next one up, the last to the end marker added below. An offset
+    // past the end of the data (a damaged index, or one that belongs to another .dat) sorted after the
+    // marker: the loop then filled the sprite one past the sheet's end and copied bytes from beyond the
+    // buffer. None of the shipped sheets has one; refuse the sheet.
+    for (size_t i = 0; i < num_sprites; ++i) {
+        if (offsets[i].first > data_size) {
+            ERRORLOG("Sprite %d in the index of %s starts at %lu, past the data's %lu bytes", (int)offsets[i].second,
+                fname, (unsigned long)offsets[i].first, (unsigned long)data_size);
+            return false;
+        }
+    }
     // figure out the size of each sprite by sorting offsets
     offsets.emplace_back(data_size, num_sprites);
+    // Equal offsets are sprites with no data. Ties go by sprite number, so the end marker (number
+    // num_sprites) stays last even next to an empty sprite at the very end; std::sort is not stable.
     std::sort(offsets.begin(), offsets.end(), [] (const auto & a, const auto & b) -> auto {
-        return a.first < b.first;
+        return (a.first < b.first) || ((a.first == b.first) && (a.second < b.second));
     });
     std::vector<unsigned char> buffer(data_size);
     if (LbFileLoadAt(fname, buffer.data()) != data_size) return false;
@@ -75,7 +123,7 @@ bool load_data_file(TbSpriteSheet & sheet, offset_list & offsets, const char * f
         const auto sprite_idx = offsets[i].second;
         auto & sprite = sheet.sprites[sprite_idx];
         auto & data = sheet.data[sprite_idx];
-        data = std::move(std::vector<unsigned char>(first, last));
+        data = std::vector<unsigned char>(first, last);
         sprite.Data = data.data();
     }
     return true;
