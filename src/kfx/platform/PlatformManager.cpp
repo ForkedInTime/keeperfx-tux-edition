@@ -31,7 +31,11 @@ IFileSystem* IPlatform::GetFileSystem()
 
 IPlatform* GetPlatform()
 {
+#if   defined(__APPLE__)
+    static PlatformMacOS s_platform;
+#else
     static PlatformLinux s_platform;
+#endif
     return &s_platform;
 }
 

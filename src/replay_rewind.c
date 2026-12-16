@@ -132,10 +132,15 @@ static unsigned char *stage;
 static size_t stage_cap;
 
 // kfx_rewindable variables
+#if   defined(__APPLE__)
+extern char rwd_start[] __asm("section$start$__DATA$kfx_rwd");
+extern char rwd_end[] __asm("section$end$__DATA$kfx_rwd");
+#else
 extern char __start_kfx_rwd[];
 extern char __stop_kfx_rwd[];
 #define rwd_start __start_kfx_rwd
 #define rwd_end __stop_kfx_rwd
+#endif
 /******************************************************************************/
 
 static void disable_rewind(void)
