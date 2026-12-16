@@ -219,6 +219,14 @@ static TbBool apply_game_kfxs(const char *fname, struct LoadedSave *loaded_save,
     load_map_string_data(&campaign, centry->level_num, get_level_fgroup(centry->level_num));
     // Load configs which may have per-campaign part, and can even be modified within a level
     recheck_all_mod_exist();
+    // The script opens before the configs: a power's UseFunction or a trap's ActivationLuaFunc names a
+    // function of the level's script, and load_stats_files() can only find it in an open one. The game
+    // is still the previous one here, and the script is set up from it: multiplayer swaps out os.time,
+    // os.date and os.clock, and Lua's random numbers start from the action seed. Both come from the
+    // save, as the memcpy below would set them anyway, so the script and the configs see the game this
+    // save restores rather than whatever was played before it.
+    game.game_kind = loaded_save->game->game_kind;
+    game.action_random_seed = loaded_save->game->action_random_seed;
     TbBool lua_opened = open_lua_script(centry->level_num);
     init_custom_sprites(centry->level_num);
     load_stats_files();
