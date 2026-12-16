@@ -80,6 +80,17 @@ docs/steam-deck.md
 # their CMake tree builds it. This fork ships its own Linux builds.
 docs/linux.md
 
+# --- The team's native macOS build (2026-12, #5659) ---
+# PlatformMacOS.cpp defines its own main() (upstream's CMake builds it only on
+# Apple); sync-linux-mk-sources.sh would add it to linux.mk next to
+# PlatformLinux.cpp's main() and the link fails. docs/macos.md documents their
+# CMake tree, which this fork does not carry. The #if __APPLE__ branches in
+# shared files stay and compile out here. PlatformManager.cpp's names
+# PlatformMacOS, so a macOS build of this tree needs both files back.
+src/kfx/platform/PlatformMacOS.cpp
+src/kfx/platform/PlatformMacOS.h
+docs/macos.md
+
 # --- Windows build documentation (MinGW/MSYS, SVN-era instructions, IDE setup) ---
 docs/build_instructions.txt
 docs/ide-setup.md
