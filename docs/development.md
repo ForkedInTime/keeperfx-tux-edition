@@ -62,7 +62,8 @@ at the link step for want of `libswscale`, which this fork's movie player (`bfli
 upstream's does not.
 
 So the Linux-only filter removes the whole CMake tree, with vcpkg, the MinGW toolchain and the Deck bundle
-([`packaging/linux-only/remove.list`](../packaging/linux-only/remove.list)). `linux.mk` is the build — CI, the
+([`packaging/linux-only/remove.list`](../packaging/linux-only/remove.list)), and since December 2026 the
+team's macOS platform files, which have a `main()` of their own and are built by their CMake on Apple only. `linux.mk` is the build — CI, the
 AppImage, the Flatpak and the AUR package all use it — and the weekly sync now keeps its source list current
 by itself: sources the team adds or deletes are added to or dropped from it in the sync's own merge commit.
 
@@ -114,7 +115,9 @@ After the sync PR is merged, a release is cut, and publishing it is the whole jo
 the game package (`full.7z`), the portable tarball and a small update patch from the previous release of
 each channel, and attaches them all to the release; a stable release also updates the AUR recipe. Each
 build layers the KeeperFX team's current data package over ours, so their new content arrives on its own
-rather than waiting to be noticed, and the artwork itself is regenerated from the team's FXGraphics repository on every build, and the game's text from their translations, so sprites and messages that arrive alongside new code arrive with it. Sounds are
+rather than waiting to be noticed, and the artwork itself is regenerated from the team's FXGraphics repository on every build, and the game's text from their translations, so sprites and messages that arrive alongside new code arrive with it. A campaign whose files the team
+adds to its own package by hand, in no repository (Heroes' Journey, December 2026), is added from the team's
+own files, pinned by checksum ([`docs/releasing.md`](releasing.md#campaign-files-the-team-adds-by-hand)). Sounds are
 not rebuilt: a sample new in the team's sound repository arrives with their next release, so a change that
 plays one waits until then (their Flame Breath hit sound, and the footsteps of their Flesh tileset, which
 play the creature's own until then; November 2026). The Flatpak is rebuilt on the 1st of each month (or by hand) and

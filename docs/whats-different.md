@@ -32,15 +32,15 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
 > | 🧹 | **Linux-only source** — every Windows-only file and `#ifdef _WIN32` branch is stripped from the team's code before it is merged (281 files, ~101,000 lines at the switch), [proven](../packaging/linux-only/README.md) not to change what Linux compiles; a guard workflow keeps it from coming back | the whole tree |
 > | 🧮 | **64-bit & Windows-assumption fixes** — the game was written for 32-bit Windows: level-script argument slots, the software rasteriser's carries (creature shadows), signed game-turn arithmetic, movie-recorder and high-score file layouts, campaign progress and save titles written by earlier Linux builds, the light table in saved games, 64-bit config flags (the hand's), a network timeout; plus mod files in any letter case, `\` paths, Korean code page 949, an API-server SIGPIPE | ~20 fixes |
 > | 🛡️ | **Correctness & security hardening** — a multi-agent Linux audit (out-of-bounds writes from crafted maps/mods, union byte-aliasing, format-string bugs) plus a standing sanitizer pass (AddressSanitizer and UndefinedBehaviorSanitizer) that found six memory faults upstream has shipped since as far back as 2008, static analysis and valgrind runs (a heap overflow in map-script fills, mods that froze the game, a leak on every level start), map scripts that read files but cannot change them, run bytecode or call native code, script commands that wrote outside their tables for a wildcard or misspelt creature name, and chat and replays that can no longer act on your machine | ~60 fixes |
-> | 🎮 | **Gameplay bugs found in players' games** — workers quitting a room they cross or step off, endless scavenger re-enrolment, imps and the computer repeating trips that cannot succeed, trap-crate and hatchery counts, rebirth, doors, explosions, abyss kills, the Call to Arms charge bar, script commands that missed the creatures already on the map, replays that fell a turn behind after a save, creatures choosing steps from leftover memory, saves on levels that bring their own config files, and treasure rooms with modded gold settings | ~30 fixes |
-> | 💥 | **Crash fixes** — ultrawide creature-possession, UTF-8 fonts, campaign scripts, clean exit, case-sensitive audio, the startup error dialog without libXrandr, Lua errors that closed the game, Lua's shutdown at a level change, Must Obey in a game saved by an earlier version, the creature-list corruption **root-fixed** | ~10 fixes |
+> | 🎮 | **Gameplay bugs found in players' games** — workers quitting a room they cross or step off, endless scavenger re-enrolment, imps and the computer repeating trips that cannot succeed, trap-crate and hatchery counts, rebirth, doors, explosions, abyss kills, the Call to Arms charge bar, script commands that missed the creatures already on the map, replays that fell a turn behind after a save, creatures choosing steps from leftover memory, saves on levels that bring their own config files, treasure rooms with modded gold settings, and keepers a map hands back to their players | ~30 fixes |
+> | 💥 | **Crash fixes** — ultrawide creature-possession, UTF-8 fonts, campaign scripts, clean exit, case-sensitive audio, the startup error dialog without libXrandr, Lua errors that closed the game, Lua's shutdown at a level change, Must Obey in a game saved by an earlier version, a damaged sprite file at start, the creature-list corruption **root-fixed** | ~10 fixes |
 > | ⚡ | **Performance** — frame pacing matched to your monitor, cached parchment map view, per-turn CPU busy-spin, sprite/text blit, GUI hot paths, cached instant-load Workshop | 8 wins |
 > | 🎨 | **Graphics & audio** — upstream's OpenGL renderer built into the Linux binary and made the default (software when OpenGL cannot start), full sharpness on a scaled desktop, front-end movies in any codec and in full colour on either renderer, your own music in any filenames and any of OGG/FLAC/WAV/MP3, a real window icon and desktop identity on X11 *and* Wayland, artwork (and the game's text) regenerated from upstream's sources on every build | 6 items |
 > | 🌐 | **Multiplayer** — this edition's own lobby server (nothing goes to the team's servers, checked on every build), the Classic, Modern and Original mappacks loading in every install method, two ways a game fell out of step closed with the team's fixes ahead of a sync, the team's same-files check before a match without it telling the host about your other files, a hosted game that survives losing the lobby, and eight players | 7 items |
 > | 🧰 | **Launcher & tooling** — in-launcher Workshop browser + Installed manager, Mod Manager, Play ▾ menu, built-in updater with **separate stable and alpha channels**, side-by-side log viewer, the last five game logs kept, your own notes in `keeperfx.cfg` kept, a Replays window that finds the replays, crash reports that stay on your computer, saves backed up before an update, music download + recovery, single-instance lock, weekly sync bot, a weekly Arch library watch, a daily check for the team's later fixes to anything taken early | 17+ items |
 >
 > <sub>Count it yourself: `git log --oneline --no-merges --invert-grep --grep='^Linux-Snapshot-Of:' upstream/master..HEAD`
-> — 534 commits on top of the team's master, snapshot commits excluded; 23 of them are the team's own fixes, taken ahead of a
+> — 551 commits on top of the team's master, snapshot commits excluded; 23 of them are the team's own fixes, taken ahead of a
 > sync, and keep their authors. The sections below are the line items.</sub>
 
 ## Every change, area by area
@@ -103,7 +103,13 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
   menu. Every release build now regenerates the artwork the way upstream does, so the scrollbar, the
   coloured message icons, the multiplayer bullfrog colours, the font fixes and the floor next to the
   new Abyss slab all ship. The game's text had the same gap — every message added since July showed
-  as nothing — and is now compiled from upstream's translations on every release build too.
+  as nothing — and is now compiled from upstream's translations on every release build too. The team's
+  December campaign, Heroes' Journey, goes further: its maps, land views and movies are in no repository at
+  all (the team adds them to its own package by hand), so every build here adds them from the team's own
+  files, pinned by checksum, and a campaign whose maps a build lacks is left off the menu rather than failing
+  when picked. Its two new sprite archives load after the nine already shipped: in the team's order they came
+  second, which renumbered every custom sprite, and in a game saved before them each decoration tried (a
+  fern, a statue, a mushroom, cattails) drew as something else.
 - **A real window icon and desktop identity.** The game window came up with a generic placeholder icon in
   the taskbar and dock. It now sets its own icon *and* a matching desktop entry — Wayland ignores the icon
   a window asks for and instead matches the window's app ID to an installed `.desktop` file, so both halves
@@ -313,7 +319,14 @@ first.)
   misspelt creature name, in the team's code for years, wrote just before the start of the hand rules and
   of the creatures' maximum levels; such names are now script errors, and no creature of a kind that does
   not exist can be made. A word `SET_CREATURE_CONFIGURATION` does not know as yes or no set a property, or
-  wiped the creature's other flags; it is a script error now, and numbers keep working.
+  wiped the creature's other flags; it is a script error now, and numbers keep working. After the team's
+  December changes: `COMPUTER_PLAYER` with `HUMAN`, which hands keepers back to their players, left each
+  player's assistant running the computer's full AI instead of the one they chose, reset every creature's
+  job each time the line ran, and left a keeper switched off before without its heart; Lua's quick messages
+  drew a creature, player or room name as an unrelated panel picture, and stopped the script at an explicit
+  `nil`. And the team's fix that opens a level's script before its configs when a save is loaded (Heroes'
+  Journey's spells did nothing after a load) gave the script the previous game's random seed; it gets the
+  saved one, so a save loads the same way every time.
 - **Treasure rooms:** the team's November fix fills a treasure room to its real gold capacity. Here the limit
   is exactly what the room's hoards may hold, so with modded gold settings an imp no longer carries gold
   from one full hoard to the next for ever; mods that name the `gold_slabs_div2` capacity, which the team
@@ -381,6 +394,15 @@ first.)
   of the session list on every lobby update of a multiplayer host, and a log path that wrote one byte
   past its buffer when the game folder's path had a particular length. Inherited faults dating from
   2008 to 2025, all still present upstream.
+- **A damaged sprite file no longer crashes the game at start.** A sprite sheet's index (`.tab`) lists where
+  each picture starts in its data (`.dat`), and an index pointing past the end of its data crashed the game
+  before the menu (measured). It is refused now, and `keeperfx.log` names the file. The team's December
+  change refused an index with stray bytes at its end without a word in the log; here it loads every whole
+  entry and the log says what was left over. Every sprite file the game ships was checked: none is affected.
+- **Solid objects, hardened.** The team's December feature lets a map make objects and traps solid. Here its
+  search for them walks the map's lists with the same guard as every other walk, so a damaged one cannot
+  hang the game; a multiplayer resync rebuilds what the search caches; and Lua's `SetObjectConfiguration`
+  and `SetTrapConfiguration` no longer read before their tables for a negative model number.
 - **The startup error message no longer crashes without libXrandr.** When the game cannot start it says
   why in a dialog, and SDL's X11 dialog calls an XRandR function without checking the library loaded:
   on a system without libXrandr (a minimal Fedora, for one) it segfaulted instead of showing the
