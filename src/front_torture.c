@@ -226,7 +226,10 @@ TbBool fronttorture_draw(void)
     {
       spr = get_sprite(doors[i].sprites, 1);
     }
-    LbSpriteDrawResized(spx + doors[i].pos_spr_x*units_per_px/16, spy + doors[i].pos_spr_y*units_per_px/16, units_per_px, spr);
+    // NULL for a door whose sheet did not load (logged when the screen was set up) or a frame the sheet
+    // lacks; the draw macro reads the sprite's size first.
+    if (spr != NULL)
+        LbSpriteDrawResized(spx + doors[i].pos_spr_x*units_per_px/16, spy + doors[i].pos_spr_y*units_per_px/16, units_per_px, spr);
   }
   return true;
 }
