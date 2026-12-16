@@ -28,7 +28,12 @@ extern "C" {
 // should be stored and unstored when rewinding a replay.
 // On some platforms, kfx_rewindable can force a variable to not be in .bss,
 // so to avoid inflating the binary don't use this on extremely large sections of memory (on the order of megabytes).
+#if   defined(__APPLE__)
+// Mach-O section names are "segment,section"; bounds come from section$start/section$end.
+#define kfx_rewindable __attribute__((section("__DATA,kfx_rwd")))
+#else
 #define kfx_rewindable __attribute__((section("kfx_rwd")))
+#endif
 
 // kfx_align_to_page: variable placed at multiple of 4096;
 // makes memory tracking more efficient
