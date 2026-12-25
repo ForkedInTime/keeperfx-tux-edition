@@ -64,12 +64,14 @@ The download above is **stable**: it only moves once a build has been played and
 launcher's Settings dialog has a release-channel setting, and it only ever offers you releases from the
 channel you picked. The AUR package and the Flatpak follow stable. Not sure? Stay on stable.
 
-**Stable is 1.4.0.6109 (19 November 2026).** The badges above track both channels live.
+**Stable is 1.4.0.6331 (24 December 2026).** The badges above track both channels live.
 
 ## ❓ Help
 
-- **Will my saved games carry over?** Campaign progress does. Saves made before the October 2026 save
-  format open only in the version that wrote them, and that version is kept when you update — see
+- **Will my saved games carry over?** Yes: games saved by stable 1.4.0.6109 load in this one, and
+  campaign progress carries over. Not the other way: a game saved on this stable doesn't open in 1.4.0.6109,
+  and saves from before the October 2026 save format open only in the version that wrote them. Updating
+  keeps the previous version — see
   [the FAQ](docs/faq.md#can-i-switch-between-stable-and-alpha-without-losing-my-saved-games).
 - **Something broke?** The game's log is `keeperfx.log` in its folder, and the last five runs are kept
   ([where to find it](docs/faq.md#where-is-the-games-log-and-how-do-i-report-a-bug)).
@@ -100,7 +102,7 @@ build; this edition is the Linux half they don't ship, plus the bugs found on th
   joining you. Nothing goes to the KeeperFX team's servers. Tux Edition plays Tux Edition: Windows
   KeeperFX can't join ([why](docs/faq.md#can-i-play-online-with-friends-on-windows)).
 
-551 commits on top of the team's `master`. **[Everything, item by item »](docs/whats-different.md)**
+554 commits on top of the team's `master`. **[Everything, item by item »](docs/whats-different.md)**
 
 ## Credit
 

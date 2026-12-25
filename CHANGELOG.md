@@ -4,6 +4,86 @@ This tracks the changes in *this* fork on top of the KeeperFX team's `master`.
 Version numbers follow the engine build (`<major>.<minor>.<release>.<build>`), with
 `alpha` appended on the alpha channel and nothing appended on the stable one.
 
+## 1.4.0.6331 — 2026-12-24 — stable
+
+**Replaces 1.4.0.6109 as the stable release.** Everything the alpha line brought from 1.4.0.6199 to
+1.4.0.6328 (below), plus one fix taken since (listed here), promoted after a full pass on this exact
+code: games saved by 1.4.0.6109, by the alphas and by this build, replays, long runs of three original
+levels, all fifteen Heroes' Journey levels, a two-player game, 36 level starts against 1.4.0.6328, the
+OpenGL and resolution checks, and every campaign under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+> **Saves go one way from 1.4.0.6109.** Games saved by 1.4.0.6109 load in this release, and campaign
+> progress (*Continue*, completed levels, the creatures carried to the next level) carries over. A game
+> saved on this release doesn't open in 1.4.0.6109: the KeeperFX team made room for eight players, and
+> 1.4.0.6109 refuses a save with more player slots than it has. Updating keeps 1.4.0.6109
+> (`keeperfx-tux-previous` on Arch, `previous/` beside the game for the AppImage and Flatpak), so a game
+> you saved there before updating can still be finished in it. Replays recorded with 1.4.0.6109 don't
+> play in this release.
+
+In short, since 1.4.0.6109:
+
+- **Heroes' Journey**, the KeeperFX team's new fifteen-level campaign, comes with the game. The team adds
+  its maps, land views and movies to its own package by hand, so every build here adds them from the
+  team's own files, pinned by checksum.
+- **A new sound system**, from the team: mixing and decoding run beside the game instead of on its turn,
+  up to 128 sounds play at once, and SDL_mixer is gone. Your music folder plays what it played before,
+  and sound files are found whatever the case of their names.
+- **Multiplayer for up to eight players**, through a redesigned lobby: two players can share a keeper, a
+  dropped player can rejoin, defeated players stay on as spectators, and every player's game checks it
+  loaded the same files as the host before a match (here without telling the host about your other
+  files). A hosted game survives losing this edition's lobby, which lists eight players.
+- **Games saved by an earlier version keep working** through the team's changes: what the keeper held,
+  Must Obey still running, no extra keepers, a waiting script command on its creature, and decorations
+  that keep their look.
+- **Fixes to the team's new code** before it reached you: map-script commands that wrote outside the
+  game's tables, `COMPUTER_PLAYER ... HUMAN` handing back the wrong assistant, Lua's message icons, a
+  save loading with the previous game's random seed, a damaged sprite file crashing the game at start.
+- **Launcher.** A Replays window that finds the replays, the team's Settings layout with nothing cut off,
+  saves backed up before an update again, your own notes in `keeperfx.cfg` kept, and crash reports that
+  carry the replay of the game that crashed.
+- **For map and mod makers:** solid objects and traps (`Collision`, `Destructible`), the Flesh tile set,
+  much new Lua (save and load hooks, buff icons, quick-message icons, modules with `require`), texture
+  numbers in Lua counted from 0, and unknown creature names or yes/no words are script errors now.
+
+**Since 1.4.0.6328-alpha:**
+
+- **Spells held on the map are priced like a click.** A spell that doesn't charge up still counted how
+  long the mouse button was held, and was cast, and paid for, at up to level 8 (a level every fifth of a
+  second). Flight held for two seconds cost 900 instead of 100, and Rebound, Slow and Freeze likewise; a
+  spell with a single price cost nothing, which in Heroes' Journey is Midas Touch (10,000), Dragonblood
+  Blessing (3,000), Conjure Earth and Void Rod (300 each). Now such a spell stays at level 0 for as long
+  as the button is held. Measured on 1.4.0.6328 and on this build, one cast per fresh game: Flight held
+  1.8 s, level 8 and 900 gold before, level 0 and 100 now; Conjure Earth held, level 8 and nothing paid
+  before, level 0 and 300 now. Charging spells (Call to Arms, Sight of Evil, the charge-up on creatures)
+  are untouched. The team's fix (#5679), taken ahead of a sync, with its author.
+
+**Compatibility.** Saves: format 1.17, one way from 1.4.0.6109 as above. The alphas from 1.4.0.6259 on and
+this release read each other's saves. Replays: from 1.4.0.6328 they play here (the game warns they were
+made with another version), except that one in which a spell that doesn't charge up was held drifts from
+that cast; from 1.4.0.6109 they don't play. Workshop campaigns and mods with sprite archives of their own
+load them after the game's, so in a game saved on one before 1.4.0.6328 its decorations may draw
+differently; the campaigns that come with the game have none. Multiplayer needs the same build on both
+sides, as always.
+
+Checked on clean builds of this code and of 1.4.0.6328, on hidden displays with no sound and multiplayer on
+a loopback-only network: the unit tests (14,609 and 31 checks, also under the sanitizers), the save-format
+check, games saved with Must Obey running by 1.4.0.6109, by 1.4.0.6328 and by this build loaded here with
+Must Obey still charging, and a game saved here loaded by 1.4.0.6328; a Heroes' Journey save loaded and given
+the knight and avatar spells; the menu and map-view checks (12/12, the same engine messages as 1.4.0.6328);
+replays from this build and from 1.4.0.6328; long runs of three original levels and all fifteen Heroes'
+Journey levels (no fatal errors, no Lua errors); two players by direct connection (19/19, no desync); OpenGL
+(4/4) and three resolution switches; 36 level starts with the same results and the same 75 engine messages
+as 1.4.0.6328; the earlier fixes' checks (hand pick, pause map, log rotation, Lua errors, temple sacrifice,
+Continue on old saves); and the first level of all seventeen campaigns under AddressSanitizer (no reports)
+and UndefinedBehaviorSanitizer (the kinds known from earlier releases, and one in Heroes' Journey's scripts,
+below).
+
+**Known, for a later alpha:** Heroes' Journey keeps its campaign-wide state in flags of player 5, and the
+game's table of campaign flags holds five players, so those values are stored just past it, among the land
+view's flag settings. They take entries no level uses and are saved with the campaign byte for byte, so the
+campaign plays as it does in the team's build; the fix changes the layout of campaign progress, so it waits
+for an alpha.
+
 ## 1.4.0.6328 — 2026-12-15 — alpha
 
 **Heroes' Journey, the KeeperFX team's new campaign, comes with the game.** Its fifteen levels are on the

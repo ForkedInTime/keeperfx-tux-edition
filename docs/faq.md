@@ -13,13 +13,14 @@ so a save on a level whose script keeps functions (Pandaemonium and Heroes' Jour
 opens in 1.4.0.6072 and later, but not in 1.4.0.6062 or the 1.4.0.6013 alpha. Saves on other levels
 are not affected.
 
-And one more, from the 1.4.0.6259 alpha (19 November 2026) on: **a game saved there doesn't open in
-1.4.0.6199 or earlier, nor in stable 1.4.0.6109**. The KeeperFX team made room for eight players, a save
-now holds eight player slots, and the older builds refuse a save with more slots than they have. The
-other way round is fine: games saved by 1.4.0.6109 and 1.4.0.6199 load in the new alpha. So if you go back
-from that alpha to stable 1.4.0.6109, your stable saves are where you left them, and the games you saved
-on the alpha wait for the next stable, which reads them. The alphas from 1.4.0.6259 on read each other's
-saves, newer and older alike.
+And one more, from the 1.4.0.6259 alpha (19 November 2026) and stable 1.4.0.6331 (24 December 2026) on:
+**a game saved there doesn't open in 1.4.0.6199 or earlier, nor in stable 1.4.0.6109**. The KeeperFX team
+made room for eight players, a save now holds eight player slots, and the older builds refuse a save with
+more slots than they have. The other way round is fine: games saved by 1.4.0.6109 and 1.4.0.6199 load in
+the newer builds. So once you update from 1.4.0.6109, the games you save are for the new version; if you
+go back to 1.4.0.6109 (it is kept, see below), the saves you made before the update are where you left
+them, and those made since wait for the newer version. The builds from 1.4.0.6259 on, alpha and stable,
+read each other's saves, newer and older alike.
 
 In practice: a campaign tells you it needs the latest alpha, you switch to alpha, play it, then
 switch back to stable — and your stable saves are exactly where you left them. What you cannot do,
