@@ -12,5 +12,4 @@ minizip libminizip.so.1
 openal libopenal.so=1-64
 sdl3 libSDL3.so.0
 sdl3_image libSDL3_image.so.0
-sdl3_mixer libSDL3_mixer.so.0
 zlib libz.so=1-64
