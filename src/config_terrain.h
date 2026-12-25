@@ -180,6 +180,7 @@ extern Room_Update_Func terrain_room_used_capacity_func_list[10];
 extern const struct NamedFieldSet terrain_room_named_fields_set;
 /******************************************************************************/
 struct SlabConfigStats *get_slab_kind_stats(SlabKind slab_kind);
+TbBool slab_gold_held_overridden(SlabKind slbkind);
 struct SlabConfigStats *get_slab_stats(const struct SlabMap *slb);
 const char *room_role_code_name(RoomRole rrole);
 const char *room_code_name(RoomKind rkind);
