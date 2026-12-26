@@ -1182,7 +1182,13 @@ GoldAmount calculate_gold_digged_out_of_slab_with_single_hit(long damage_did_to_
     if (slb->health == 0)
     // If the last hit deals the damage exactly, just drop a pile and the remainder.
     {
-        gold += (gold_per_block % gold);
+        // A block holding less gold than it has health gives nothing per hit, and the
+        // remainder was then a division by zero: GoldHeld below 20 in terrain.cfg, or
+        // GoldPerGoldBlock below 20. Every hit gives at least 1 below.
+        if (gold > 0)
+        {
+            gold += (gold_per_block % gold);
+        }
     }
     else if (slb->health < 0)
     // If the damage dealt is more than the remaining health, then health is not divisible by damage,

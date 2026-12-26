@@ -48,13 +48,25 @@ static void assign_reinitialise_rooms    (const struct NamedField* named_field, 
 static void assign_recalculate_effeciency(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
 /******************************************************************************/
 static TbBool load_terrain_config_file(const char *fname, unsigned short flags);
+static void terrain_pre_load(void);
+static void assign_gold_held(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
 
 const struct ConfigFileData keeper_terrain_file_data = {
     .filename = "terrain.cfg",
     .load_func = load_terrain_config_file,
-    .pre_load_func = NULL,
+    .pre_load_func = terrain_pre_load,
     .post_load_func = NULL,
 };
+
+/**
+ * Which slab kinds took their GoldHeld from a terrain.cfg other than the game's own:
+ * a mod's, the campaign's or the level's. The rules KeeperFX had before 1.3.0,
+ * GoldPerGoldBlock and GemEffectiveness, leave those alone (config_rules.c).
+ * Not saved: every load of the terrain config rebuilds it from the same files,
+ * and loading a saved game loads it.
+ */
+static TbBool gold_held_overridden[TERRAIN_ITEMS_MAX];
+static TbBool terrain_file_is_game_own;
 
 static const struct NamedCommand terrain_flags[] = {
     {"VALUABLE",          SlbAtFlg_Valuable      },
@@ -127,7 +139,7 @@ static const struct NamedField terrain_slab_named_fields[] = {
     {"ANIMATED",          0, field_t(struct SlabConfigStats, animated),                      0, INT32_MIN,UINT32_MAX, NULL,          value_default,    assign_default},
     {"ISOWNABLE",         0, field_t(struct SlabConfigStats, is_ownable),                    0, INT32_MIN,UINT32_MAX, NULL,          value_default,    assign_default},
     {"INDESTRUCTIBLE",    0, field_t(struct SlabConfigStats, indestructible),                0, INT32_MIN,UINT32_MAX, NULL,          value_default,    assign_default},
-    {"GOLDHELD",          0, field_t(struct SlabConfigStats, gold_held),                     0, INT32_MIN,UINT32_MAX, NULL,          value_default,    assign_default},
+    {"GOLDHELD",          0, field_t(struct SlabConfigStats, gold_held),                     0, INT32_MIN,UINT32_MAX, NULL,          value_default,    assign_gold_held},
     {NULL},
 };
 
@@ -186,6 +198,27 @@ const struct NamedFieldSet terrain_room_named_fields_set = {
     sizeof(game.conf.slab_conf.room_cfgstats[0]),
     get_room_base,
 };
+
+static void terrain_pre_load(void)
+{
+    memset(gold_held_overridden, 0, sizeof(gold_held_overridden));
+}
+
+static void assign_gold_held(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags)
+{
+    assign_default(named_field, value, named_fields_set, idx, src_str, flags);
+    if (!terrain_file_is_game_own && (idx >= 0) && (idx < TERRAIN_ITEMS_MAX))
+    {
+        gold_held_overridden[idx] = true;
+    }
+}
+
+/** Whether a terrain.cfg other than the game's own (a mod's, the campaign's, the level's) set this slab kind's GoldHeld. */
+TbBool slab_gold_held_overridden(SlabKind slbkind)
+{
+    // SlabKind is 8 bits and the array has TERRAIN_ITEMS_MAX (256) entries: every value fits.
+    return gold_held_overridden[slbkind];
+}
 
 static void assign_update_room_tab(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags)
 {
@@ -499,6 +532,10 @@ static TbBool load_terrain_config_file(const char *fname, unsigned short flags)
     // Loading file data
     len = LbFileLoadAt(fname, buf);
     TbBool result = (len > 0);
+
+    char own_fname[FULLPATH_SIZE] = "";
+    prepare_file_path_buf(own_fname, sizeof(own_fname), FGrp_FxData, keeper_terrain_file_data.filename);
+    terrain_file_is_game_own = (strcmp(fname, own_fname) == 0);
 
     // Parse blocks of the config file
     parse_named_field_blocks(buf, len, fname, flags, &terrain_slab_named_fields_set);

@@ -46,6 +46,8 @@ static int64_t value_x10(const struct NamedField* named_field, const char* value
 static void assign_MapCreatureLimit_script(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
 static void assign_AlliesShareVision_script(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
 static void assign_PayDayProgress_script(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
+static void assign_legacy_GoldPerGoldBlock(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
+static void assign_legacy_GemEffectiveness(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags);
 
 /******************************************************************************/
 static TbBool load_rules_config_file(const char *fname, unsigned short flags);
@@ -113,6 +115,12 @@ static const struct NamedField rules_game_named_fields[] = {
   {"LIGHTENABLED",              0, field_t(struct RulesConfig, gameplay.light_enabled),                1,        0,                  1,NULL,                           value_default, assign_default},
   {"MAPCREATURELIMIT",          0, field_t(struct RulesConfig, gameplay.creatures_count),            255,        0,  CREATURES_COUNT-2,NULL,                           value_default, assign_MapCreatureLimit_script},
   {"PRESERVECLASSICBUGS",      -1, field_t(struct RulesConfig, gameplay.classic_bugs_flags),ClscBug_None,ClscBug_None, ClscBug_ListEnd,rules_game_classicbugs_commands,value_flagsfield, assign_default},
+  // Rules of KeeperFX before 1.3.0, which terrain.cfg's per-slab GoldHeld replaced.
+  // Campaigns made for it still set them, in rules.cfg or with SET_GAME_RULE: they
+  // write GoldHeld of GOLD and GEMS, and have no storage of their own, so the
+  // defaults below are never assigned (set_rules_defaults).
+  {"GOLDPERGOLDBLOCK",          0, NULL, dt_int,                                                  1024,        0,           INT32_MAX,NULL,                           value_default, assign_legacy_GoldPerGoldBlock},
+  {"GEMEFFECTIVENESS",          0, NULL, dt_int,                                                    17,        0,           INT32_MAX,NULL,                           value_default, assign_legacy_GemEffectiveness},
   {NULL},
 };
 
@@ -298,6 +306,53 @@ static void assign_PayDayProgress_script(const struct NamedField* named_field, i
     game.pay_day_progress[idx] = value;
 }
 
+/**
+ * GoldPerGoldBlock and GemEffectiveness, the rules KeeperFX had before 1.3.0: the gold
+ * in a gold block, and the share of that a gem slab gives (gems are endless, so per
+ * block dug). 1.3.0 replaced them with terrain.cfg's GoldHeld per slab kind, defaults
+ * 1024 and 174, and since then the game ignored them; campaigns made for the old rules
+ * lost their economy. These write GoldHeld the way the old rules computed gold, so
+ * applying one again with the same value changes nothing (rules.cfg applies it once
+ * per player). A slab kind whose GoldHeld a mod, the campaign or the level set in its
+ * own terrain.cfg keeps it: that is the campaign's modern setting.
+ */
+static void assign_legacy_GoldPerGoldBlock(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags)
+{
+    struct SlabConfigStats* gold = get_slab_kind_stats(SlbT_GOLD);
+    struct SlabConfigStats* gems = get_slab_kind_stats(SlbT_GEMS);
+    if (slab_gold_held_overridden(SlbT_GOLD))
+    {
+        if (idx == 0)
+            WARNLOG("%s: GoldPerGoldBlock %ld ignored: a terrain.cfg sets GOLD's GoldHeld", src_str, (long)value);
+        return;
+    }
+    const int64_t old_gold = gold->gold_held;
+    if (!slab_gold_held_overridden(SlbT_GEMS))
+    {
+        // Gems were a whole percentage of a gold block's gold (GemEffectiveness, 17 by default).
+        // Recover it from the two values, rounded, rather than scaling the gems, so the gold
+        // can change again without the gems drifting; with no gold to recover it from, 17.
+        const int64_t percent = (old_gold > 0) ? ((int64_t)gems->gold_held * 100 + old_gold / 2) / old_gold : 17;
+        const int64_t gems_held = value * percent / 100;
+        gems->gold_held = (gems_held > INT32_MAX) ? INT32_MAX : (int32_t)gems_held;
+    }
+    gold->gold_held = (int32_t)value;
+}
+
+static void assign_legacy_GemEffectiveness(const struct NamedField* named_field, int64_t value, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags)
+{
+    struct SlabConfigStats* gold = get_slab_kind_stats(SlbT_GOLD);
+    struct SlabConfigStats* gems = get_slab_kind_stats(SlbT_GEMS);
+    if (slab_gold_held_overridden(SlbT_GEMS))
+    {
+        if (idx == 0)
+            WARNLOG("%s: GemEffectiveness %ld ignored: a terrain.cfg sets GEMS's GoldHeld", src_str, (long)value);
+        return;
+    }
+    int64_t gems_held = (int64_t)gold->gold_held * value / 100;
+    gems->gold_held = (gems_held > INT32_MAX) ? INT32_MAX : (gems_held < 0) ? 0 : (int32_t)gems_held;
+}
+
 static int64_t value_x10(const struct NamedField* named_field, const char* value_text, const struct NamedFieldSet* named_fields_set, int idx, const char* src_str, unsigned char flags)
 {
 
@@ -353,6 +408,12 @@ static void set_rules_defaults()
     for (size_t i = 0; i < sizeof(ruleblocks) / sizeof(ruleblocks[0]); i++) {
         const struct NamedField* field = ruleblocks[i];
         while (field->name != NULL) {
+            if ((field->assign_func == assign_legacy_GoldPerGoldBlock) || (field->assign_func == assign_legacy_GemEffectiveness)) {
+                // No storage of their own, and defaulting them would overwrite the GoldHeld
+                // terrain.cfg set, which loads first.
+                field++;
+                continue;
+            }
             for (PlayerNumber plyr_idx = 0; plyr_idx < PLAYERS_COUNT; plyr_idx++) {
                 if (ruleblocks[i] == rules_script_only_named_fields) {
                     assign_named_field_value(field, field->default_value, &rules_named_fields_set, plyr_idx, "rules", ccf_SplitExecution | ccf_DuringLevel);
