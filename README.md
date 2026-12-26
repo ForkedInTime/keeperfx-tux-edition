@@ -64,7 +64,8 @@ The download above is **stable**: it only moves once a build has been played and
 launcher's Settings dialog has a release-channel setting, and it only ever offers you releases from the
 channel you picked. The AUR package and the Flatpak follow stable. Not sure? Stay on stable.
 
-**Stable is 1.4.0.6331 (24 December 2026).** The badges above track both channels live.
+**Stable is 1.4.0.6332 (26 December 2026)**: the 1.4.0.6331 engine with a newer launcher. The badges above track
+both channels live.
 
 ## ❓ Help
 
@@ -102,7 +103,7 @@ build; this edition is the Linux half they don't ship, plus the bugs found on th
   joining you. Nothing goes to the KeeperFX team's servers. Tux Edition plays Tux Edition: Windows
   KeeperFX can't join ([why](docs/faq.md#can-i-play-online-with-friends-on-windows)).
 
-554 commits on top of the team's `master`. **[Everything, item by item »](docs/whats-different.md)**
+558 commits on top of the team's `master`. **[Everything, item by item »](docs/whats-different.md)**
 
 ## Credit
 

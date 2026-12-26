@@ -92,12 +92,15 @@ menu entry, **“KeeperFX (play directly)”**, skips the launcher and starts th
 every day *after* setup, but on a fresh install it will simply stop and list the files it's missing.
 
 Updates arrive with your normal `yay -Syu` — the AUR tracks this project's **stable** releases, so an
-upgrade only ever moves you between stables, never onto an alpha. Because the engine is built against
-your system's libraries, an Arch library update can leave it needing a rebuild, and `yay -Syu` would
-stop until it gets one; a weekly check compares Arch with what the current stable was built against
-and flags such a change, so the rebuild (only the package release number moves) can go out. Prefer to
-build without an AUR helper? `git clone` this repo and `makepkg -si` in `packaging/aur/` produces the
-identical packages — same recipe.
+upgrade only ever moves you between stables, never onto an alpha. From 1.4.0.6332 on, the launcher also
+tells you when the AUR has a newer version: its update button opens a terminal running `yay -Syu` (or
+`paru -Syu`), you type your own password there, and once pacman has the new engine the launcher offers
+to restart. Without yay, paru or a terminal it knows, it shows the new version and leaves the upgrade to
+you. Because the engine is built against your system's libraries, an Arch library update can leave it
+needing a rebuild, and `yay -Syu` would stop until it gets one; a weekly check compares Arch with what
+the current stable was built against and flags such a change, so the rebuild (only the package release
+number moves) can go out. Prefer to build without an AUR helper? `git clone` this repo and `makepkg -si`
+in `packaging/aur/` produces the identical packages — same recipe.
 
 ### What the package does and doesn't include
 

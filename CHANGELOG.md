@@ -4,13 +4,43 @@ This tracks the changes in *this* fork on top of the KeeperFX team's `master`.
 Version numbers follow the engine build (`<major>.<minor>.<release>.<build>`), with
 `alpha` appended on the alpha channel and nothing appended on the stable one.
 
+## 1.4.0.6332 — 2026-12-26 — stable
+
+**Replaces 1.4.0.6331 as the stable release, with a newer launcher.** The game is the 1.4.0.6331 engine,
+unchanged: same save format, so games load both ways between the two, and replays play the same. Multiplayer
+needs both players on the same version, as with every release.
+
+- **The Necromancer installs where the game finds it.** Its Workshop download packs the campaign one folder
+  too deep (`campgns/campgns/`), so the launcher said it was installed and the game never listed it. The
+  launcher now steps through a wrapper folder of the same name. The other 42 Workshop campaign downloads
+  install exactly as before.
+- **Uninstall takes a whole campaign.** It used to leave a campaign's land view, language, creature and
+  config folders behind. A folder another campaign also uses is kept: Post Ancient Keeper reads its text from
+  Ancient Keeper's folder, which uninstalling Ancient Keeper used to take. Uninstall still moves everything
+  to a backup that Restore puts back.
+- **A Workshop copy of a campaign that comes with the game no longer takes the game's own files with it.**
+  Installing such a copy recorded the shipped campaign's files as the copy's, and uninstalling it emptied the
+  shipped campaign. Only the files the copy adds are recorded now.
+- **Heroes' Journey is listed as one of the game's own campaigns** on the Workshop's Installed tab, not as a
+  download.
+- **Arch: the launcher offers the AUR update.** When the AUR has a newer KeeperFX than pacman has installed,
+  the launcher says which, at start and on its update button, and **Update with yay** opens a terminal
+  running `yay -Syu` (or `paru`), where you type your own password; the launcher never runs anything as
+  root. Once pacman has the new version it offers to restart. With no AUR helper or terminal it says which
+  version is out and how to update. You see it from the update after this one: this one is still installed
+  the old way, by your own `yay -Syu`.
+- **Smaller launcher fixes:** the "Unable to grab latest KeeperFX version" message no longer opens from a
+  background thread, which could crash the launcher, and the UI scale the launcher sets for itself is no
+  longer passed on to the game and the programs it starts.
+
 ## 1.4.0.6331 — 2026-12-24 — stable
 
 **Replaces 1.4.0.6109 as the stable release.** Everything the alpha line brought from 1.4.0.6199 to
-1.4.0.6328 (below), plus one fix taken since (listed here), promoted after a full pass on this exact
-code: games saved by 1.4.0.6109, by the alphas and by this build, replays, long runs of three original
-levels, all fifteen Heroes' Journey levels, a two-player game, 36 level starts against 1.4.0.6328, the
-OpenGL and resolution checks, and every campaign under AddressSanitizer and UndefinedBehaviorSanitizer.
+1.4.0.6328 (below), plus one fix taken since (listed here), promoted after a full pass on this exact code:
+games saved by 1.4.0.6109, by the alphas and by this build, replays, long runs of three original levels, all
+fifteen Heroes' Journey levels, a two-player game, 36 level starts against 1.4.0.6328, the OpenGL and
+resolution checks, and the first level of every campaign that comes with the game under AddressSanitizer and
+UndefinedBehaviorSanitizer.
 
 > **Saves go one way from 1.4.0.6109.** Games saved by 1.4.0.6109 load in this release, and campaign
 > progress (*Continue*, completed levels, the creatures carried to the next level) carries over. A game
@@ -68,15 +98,15 @@ sides, as always.
 Checked on clean builds of this code and of 1.4.0.6328, on hidden displays with no sound and multiplayer on
 a loopback-only network: the unit tests (14,609 and 31 checks, also under the sanitizers), the save-format
 check, games saved with Must Obey running by 1.4.0.6109, by 1.4.0.6328 and by this build loaded here with
-Must Obey still charging, and a game saved here loaded by 1.4.0.6328; a Heroes' Journey save loaded and given
-the knight and avatar spells; the menu and map-view checks (12/12, the same engine messages as 1.4.0.6328);
-replays from this build and from 1.4.0.6328; long runs of three original levels and all fifteen Heroes'
-Journey levels (no fatal errors, no Lua errors); two players by direct connection (19/19, no desync); OpenGL
-(4/4) and three resolution switches; 36 level starts with the same results and the same 75 engine messages
-as 1.4.0.6328; the earlier fixes' checks (hand pick, pause map, log rotation, Lua errors, temple sacrifice,
-Continue on old saves); and the first level of all seventeen campaigns under AddressSanitizer (no reports)
-and UndefinedBehaviorSanitizer (the kinds known from earlier releases, and one in Heroes' Journey's scripts,
-below).
+Must Obey still charging, and a game saved here loaded by 1.4.0.6328; a Heroes' Journey save loaded and
+given the knight and avatar spells; the menu and map-view checks (12/12, the same engine messages as
+1.4.0.6328); replays from this build and from 1.4.0.6328; long runs of three original levels and all fifteen
+Heroes' Journey levels (no fatal errors, no Lua errors); two players by direct connection (19/19, no
+desync); OpenGL (4/4) and three resolution switches; 36 level starts with the same results and the same 75
+engine messages as 1.4.0.6328; the earlier fixes' checks (hand pick, pause map, log rotation, Lua errors,
+temple sacrifice, Continue on old saves); and the first level of all fourteen campaigns that come with the
+game, and three more, under AddressSanitizer (no reports) and UndefinedBehaviorSanitizer (the kinds known
+from earlier releases, and one in Heroes' Journey's scripts, below).
 
 **Known, for a later alpha:** Heroes' Journey keeps its campaign-wide state in flags of player 5, and the
 game's table of campaign flags holds five players, so those values are stored just past it, among the land
