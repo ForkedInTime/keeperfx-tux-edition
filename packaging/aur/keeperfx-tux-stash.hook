@@ -1,12 +1,11 @@
-# Keep the outgoing engine binary when KeeperFX is upgraded.
+# Keep the outgoing engine binary when KeeperFX is upgraded, as a fallback.
 #
-# A saved game is a raw dump of the engine's `struct Game`. Any field added
-# anywhere inside that struct invalidates every existing save -- it has already
-# happened once, when a single 4-byte field in `struct Thing` was multiplied by
-# the 12288 things the engine holds. The release check
-# (packaging/ci/check-save-format.sh) catches it before shipping and the engine
-# now reports it rather than quitting, but a player whose campaign no longer
-# loads still needs the engine that wrote it.
+# Saved games carry over without it: since the team's save format (their #5424,
+# in every stable since 1.4.0.6062) a save describes its own layout and a later
+# engine reads it. The kept engine is for saves from before that format (a raw
+# dump of `struct Game`, which only loads in an engine laid out the same way),
+# for a format break the release check (packaging/ci/check-save-format.sh) had
+# to record, and for going back to an older version. See keeperfx-tux-stash.sh.
 #
 # PreTransaction is required, not preferred: after the transaction the old
 # binary has already been overwritten and there is nothing left to keep.
@@ -20,6 +19,6 @@ Type = Package
 Target = keeperfx-tux
 
 [Action]
-Description = Keeping the previous KeeperFX engine so its saved games stay playable...
+Description = Keeping the previous KeeperFX engine as a fallback...
 When = PreTransaction
 Exec = /usr/share/libalpm/scripts/keeperfx-tux-stash
