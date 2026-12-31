@@ -2811,6 +2811,11 @@ static char *read_creature_config(const char *fname, int32_t *len)
     return buf;
 }
 
+static int compare_creature_names(const void *a, const void *b)
+{
+    return strcmp((const char *)a, (const char *)b);
+}
+
 static void discover_creature_files(const char *mod_dir, short group, const char *prefix)
 {
     const char *pattern = get_mod_file_path_fmt(mod_dir, group, "%s*.cfg", prefix);
@@ -2823,6 +2828,13 @@ static void discover_creature_files(const char *mod_dir, short group, const char
         return;
     }
     size_t prefix_len = strlen(prefix);
+    // Collected first and appended in name order: Windows (NTFS) lists a folder
+    // comparing names in upper case and this edition's file search in lower
+    // case. They disagree where a name has an underscore, so appending in
+    // listing order would number a campaign's extra creatures differently.
+    char (*found)[COMMAND_WORD_LEN] = NULL;
+    size_t found_count = 0;
+    size_t found_cap = 0;
     do {
         const char *file = entry.Filename;
         if (strncasecmp(file, prefix, prefix_len) != 0) {
@@ -2849,12 +2861,36 @@ static void discover_creature_files(const char *mod_dir, short group, const char
         int32_t pos = 0;
         TbBool creature = find_conf_block(buf, &pos, len, "attributes") >= 0;
         KfxFree(buf);
-        if (creature && !append_creature_type(name)) {
-            WARNLOG("Too many creature types, cannot add %s", name);
-            break;
+        if (!creature) {
+            continue;
         }
+        if (found_count == found_cap) {
+            size_t cap = found_cap ? found_cap * 2 : 16;
+            void *grown = realloc(found, cap * sizeof(*found));
+            if (grown == NULL) {
+                ERRORLOG("Cannot allocate the list of creature files");
+                break;
+            }
+            found = grown;
+            found_cap = cap;
+        }
+        memcpy(found[found_count++], name, sizeof(name));
     } while (LbFileFindNext(files, &entry) >= 0);
     LbFileFindEnd(files);
+    if (found_count > 1) {
+        qsort(found, found_count, sizeof(*found), compare_creature_names);
+    }
+    for (size_t i = 0; i < found_count; i++) {
+        // foo.cfg and FOO.cfg name the same creature: keep one.
+        if (i > 0 && strcmp(found[i], found[i - 1]) == 0) {
+            continue;
+        }
+        if (!append_creature_type(found[i])) {
+            WARNLOG("Too many creature types, cannot add %s", found[i]);
+            break;
+        }
+    }
+    free(found);
 }
 
 struct CreatureConfigLoad {
