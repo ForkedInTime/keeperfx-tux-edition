@@ -46,8 +46,8 @@ unsigned int flags_for(enum DisplayWindowKind kind)
 {
     switch (kind) {
         case DWK_Windowed:   return 0;
-        case DWK_Borderless: return KFX_WF_FULLSCREEN_DESKTOP;   // DESKTOP / DESKTOP_FULL
-        case DWK_Fullscreen: return KFX_WF_FULLSCREEN_EXCLUSIVE;
+        case DWK_Borderless: return KFX_WF_FULLSCREEN_DESKTOP;   // DESKTOP
+        case DWK_Fullscreen: return KFX_WF_FULLSCREEN_EXCLUSIVE; // WxHxBPP, DESKTOP_FULL
         case DWK_SpanAll:    return KFX_WF_BORDERLESS;           // ALL
     }
     return 0;

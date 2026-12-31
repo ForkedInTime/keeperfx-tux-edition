@@ -85,14 +85,18 @@ extern "C" void DisplaySettings_ClearLegacyModes(void)
     s.legacy_seen = false;
 }
 
-/** One INGAME_RES token: WxHxBPP fullscreen, WxHwBPP windowed, DESKTOP/DESKTOP_FULL borderless, ALL span. */
+/** One INGAME_RES token: WxHxBPP fullscreen, WxHwBPP windowed, DESKTOP borderless, DESKTOP_FULL fullscreen
+ *  at the desktop's size, ALL span. */
 extern "C" TbBool DisplaySettings_AddLegacyModeWord(const char *word)
 {
     enum DisplayWindowKind kind;
     Size sz = {0, 0};
     int w = 0, h = 0, bpp = 0;
     if (strncasecmp(word, "ALL", 3) == 0)               kind = DWK_SpanAll;
-    else if (strncasecmp(word, "DESKTOP", 7) == 0)      kind = DWK_Borderless;   // covers DESKTOP_FULL
+    // DESKTOP_FULL has been a real fullscreen mode at the desktop's size in this edition, not
+    // the borderless window DESKTOP is: a size of 0 is the desktop's (Display.cpp).
+    else if (strncasecmp(word, "DESKTOP_FULL", 12) == 0) kind = DWK_Fullscreen;
+    else if (strncasecmp(word, "DESKTOP", 7) == 0)      kind = DWK_Borderless;
     else if (sscanf(word, " %d x %d x %d", &w, &h, &bpp) == 3) { kind = DWK_Fullscreen; sz = {w, h}; }
     else if (sscanf(word, " %d x %d w %d", &w, &h, &bpp) == 3) { kind = DWK_Windowed;   sz = {w, h}; }
     else { DISPLAYWARN("Skipping INGAME_RES entry \"%s\"", word); return 0; }
