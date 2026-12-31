@@ -48,8 +48,11 @@ for cfg in "$GAMEDIR"/campgns/*.cfg; do
     [ -n "$level" ] || level=1
 
     before=$(ls "$OUT" 2>/dev/null | wc -l)
+    # -glallowcpu: under Xvfb the only OpenGL draws on the processor, and the
+    # engine would switch to the software renderer; players' graphics cards run
+    # OpenGL, so that is what the pass checks.
     ( cd "$GAMEDIR" && timeout "$SECS" ./keeperfx-sanitize \
-        -campaign "$name" -level "$level" -nointro >/dev/null 2>"$ERR" )
+        -campaign "$name" -level "$level" -nointro -glallowcpu >/dev/null 2>"$ERR" )
     rc=$?
     # In an ASan build UBSan ignores log_path (GCC 16): its "runtime error:"
     # reports go to stderr, so stderr is kept whenever it carries one.
