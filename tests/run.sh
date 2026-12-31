@@ -123,13 +123,23 @@ fi
 # so one such call added by an upstream merge (as #5582 does) fails here.
 sh "$ROOT_DIR/tests/check-lua-loads.sh"
 
-# The save format (upstream #5424): upstream's own codec and file tests, built
-# for this edition's 64-bit target. They round-trip a real struct Game through
-# the field tables and compare digests, so a table that reads differently here
-# than on upstream's 32-bit Windows build fails. SDL_INCLUDES must not be empty,
-# or build.sh downloads the headers instead of using the ones found here.
-SDL_INCLUDES="$(pkg-config --cflags-only-I sdl3) -I$ROOT_DIR/src" \
-	CFLAGS_EXTRA="$EXTRA_FLAGS" LDFLAGS_EXTRA="$EXTRA_FLAGS" \
-	bash "$ROOT_DIR/tests/save/build.sh" "$ROOT_DIR/bin/test_save_format"
-"$ROOT_DIR/bin/test_save_format"
-"$ROOT_DIR/bin/test_save_format_records"
+# The team's own tests, one CMake project in tests/ since upstream #5682: the
+# save codec and file tests (upstream #5424), built for this edition's 64-bit
+# target, and the doctest suite (creature sprite store, audio limiter, GL
+# bookkeeping). The save tests round-trip a real struct Game through the field
+# tables and compare digests, so a table that reads differently here than on
+# upstream's 32-bit Windows build fails. KFX_SDL_INCLUDE_DIR must be set, or
+# CMake downloads the SDL headers instead of using the ones installed here.
+TEAM_TESTS_DIR="$ROOT_DIR/bin/team-tests"
+TEAM_SANITIZE=""
+if [ "${SANITIZE:-0}" = "1" ]; then
+	TEAM_SANITIZE="address,undefined"
+fi
+cmake -S "$ROOT_DIR/tests" -B "$TEAM_TESTS_DIR" -DCMAKE_BUILD_TYPE=Debug \
+	-DKFX_SDL_INCLUDE_DIR="$(pkg-config --variable=includedir sdl3)" \
+	-DKFX_TESTS_SANITIZE="$TEAM_SANITIZE" > /dev/null
+cmake --build "$TEAM_TESTS_DIR" -j "$(nproc)" > /dev/null
+# lua_anon_functions tests the team's config/fxdata/lua/core/anon_functions.lua,
+# which this edition leaves out: it rebuilds saved functions with load(bytecode),
+# which the Lua sandbox refuses (see check-lua-loads.sh above).
+ctest --test-dir "$TEAM_TESTS_DIR" --output-on-failure -E '^lua_anon_functions$'
