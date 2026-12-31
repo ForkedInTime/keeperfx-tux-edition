@@ -218,8 +218,16 @@ void set_variable(int player_idx, long var_type, long var_idx, long new_val)
         set_script_flag(player_idx, var_idx, new_val);
         break;
     case SVar_CAMPAIGN_FLAG:
-        intralvl.campaign_flags[player_idx][var_idx] = new_val;
+    {
+        int32_t *flag = campaign_flag_ref(player_idx, var_idx);
+        if (flag == NULL)
+        {
+            ERRORLOG("No campaign flag %ld for player %d", var_idx, player_idx);
+            break;
+        }
+        *flag = new_val;
         break;
+    }
     case SVar_BOX_ACTIVATED:
         dungeon->box_info.activated[var_idx] = saturate_set_unsigned(new_val, 16);
         break;

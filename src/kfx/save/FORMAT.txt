@@ -339,6 +339,12 @@ CONTENTS
   express. It runs for a file whose minor is <= from_minor of the migration,
   after the record is read, and can use the kept bytes of dropped fields.
   Order: by from_minor, then table order. The table is empty at format 1.0.
+  A migration can also test the fields of the file's schema. The one for
+  IntralevelData.campaign_flags_more (the flags of players 5 to 8, saved
+  only, not synced) has from_minor 65535 and acts when the file has no such
+  field: builds before it wrote those flags over next_level and the ensign
+  overrides, and it copies them from there. The save, the campaign progress
+  file and the replay header run the IntralevelData migrations.
 
 8.4  Versions
   major   the container and the chunk rules: this document apart from the

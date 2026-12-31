@@ -21,6 +21,7 @@
 #include "kfx/save/SaveUnionArms.h"
 
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -677,7 +678,7 @@ static void test_migrations(void)
     CHECK(save_migrations_run_table(&ctx, "S", failing, 2, &err) == SVR_Unsupported, "a failing migration wasn't reported");
     mig_log[mig_n] = 0;
     CHECK(strcmp(mig_log, "F") == 0, "ran \"%s\" after a failure, wanted it to stop", mig_log);
-    CHECK(save_migration_count() == 2, "the real registry changed: add a test for the new migration");
+    CHECK(save_migration_count() == 3, "the real registry changed: add a test for the new migration");
 }
 /******************************************************************************/
 /* Format 1.10 moved the hand from the keeper (Dungeon) to each player (UserState); Dungeon's list became
@@ -830,6 +831,78 @@ static void test_migration_users_the_file_lacks(void)
             CHECK(g->user_states[user].player_id == user % 3, "user %d of a full file changed to %d", user,
                 g->user_states[user].player_id);
         free(g);
+    }
+}
+/******************************************************************************/
+/* Builds before IntralevelData.campaign_flags_more wrote the campaign flags of players 5 to 8 past the end of
+   campaign_flags, over next_level and the ensign overrides (Heroes' Journey keeps its Void Trap and Void Rod
+   rewards in PLAYER5's). A file without the field gets them from there, whatever its minor; a file with it,
+   or a record with no schema, keeps what it holds. */
+static void old_flag_write(struct IntralevelData *ilvl, int player, int flag, int32_t value)
+{
+    /* where those builds wrote campaign_flags[player][flag] */
+    memcpy((unsigned char *)ilvl + offsetof(struct IntralevelData, campaign_flags)
+        + ((size_t)player * CAMPAIGN_FLAGS_PER_PLAYER + flag) * sizeof(int32_t), &value, sizeof(value));
+}
+
+static int run_ilvl_migrations(struct IntralevelData *ilvl, int with_schema, int file_has_field)
+{
+    struct SaveFileField fields[2];
+    struct SaveFileStruct ilvl_struct;
+    struct SaveFileSchema schema;
+    struct SaveDecoder decoder;
+    memset(fields, 0, sizeof(fields));
+    fields[0].name = (char *)"campaign_flags";
+    fields[1].name = (char *)"campaign_flags_more";
+    for (int i = 0; i < 2; i++)
+    {
+        fields[i].stored_type = SV_I32;
+        fields[i].dim_count = 2;
+        fields[i].dims[0] = (i == 0) ? PLAYERS_FOR_CAMPAIGN_FLAGS : PLAYERS_COUNT - PLAYERS_FOR_CAMPAIGN_FLAGS;
+        fields[i].dims[1] = CAMPAIGN_FLAGS_PER_PLAYER;
+    }
+    ilvl_struct.name = (char *)"IntralevelData";
+    ilvl_struct.field_count = file_has_field ? 2 : 1;
+    ilvl_struct.fields = fields;
+    schema.struct_count = 1;
+    schema.structs = &ilvl_struct;
+    memset(&decoder, 0, sizeof(decoder));
+    decoder.schema = &schema;
+    struct SaveLoadCtx ctx = { ilvl, with_schema ? &decoder : NULL, SAVE_FORMAT_MINOR };
+    struct SaveError err;
+    return save_migrations_run(&ctx, "IntralevelData", &err) == SVR_Ok;
+}
+
+static void test_migration_campaign_flags_more(void)
+{
+    section("migration: campaign flags of players 5 to 8 that older builds wrote over next_level");
+    {   /* older_file_keeps_the_rewards */
+        struct IntralevelData *ilvl = calloc(1, sizeof(*ilvl));
+        old_flag_write(ilvl, 7, 1, 2);        /* PLAYER5: the Endless Rod */
+        old_flag_write(ilvl, 7, 4, 1);        /* PLAYER5: the Void Trap */
+        old_flag_write(ilvl, 7, 5, 1);        /* PLAYER5: the bonus level beaten */
+        old_flag_write(ilvl, 5, 0, 33);       /* PLAYER_NEUTRAL flag 0 was next_level */
+        old_flag_write(ilvl, 8, 7, -5);       /* PLAYER6's last flag, the end of the overlap */
+        const struct LevelEnsignOverride before9 = ilvl->ensign_overrides[9];
+        CHECK(run_ilvl_migrations(ilvl, 1, 0), "migration failed");
+        CHECK((ilvl->campaign_flags_more[2][1] == 2) && (ilvl->campaign_flags_more[2][4] == 1)
+            && (ilvl->campaign_flags_more[2][5] == 1), "PLAYER5's flags are %d %d %d, wanted 2 1 1",
+            ilvl->campaign_flags_more[2][1], ilvl->campaign_flags_more[2][4], ilvl->campaign_flags_more[2][5]);
+        CHECK(ilvl->campaign_flags_more[0][0] == 33, "PLAYER_NEUTRAL's flag 0 is %d, wanted 33", ilvl->campaign_flags_more[0][0]);
+        CHECK(ilvl->campaign_flags_more[3][7] == -5, "PLAYER6's last flag is %d, wanted -5", ilvl->campaign_flags_more[3][7]);
+        CHECK(ilvl->next_level == 33, "next_level changed to %d: the copy must leave it", (int)ilvl->next_level);
+        CHECK(memcmp(&before9, &ilvl->ensign_overrides[9], sizeof(before9)) == 0, "an ensign override changed");
+        free(ilvl);
+    }
+    {   /* file_with_the_field_is_left_alone */
+        struct IntralevelData *ilvl = calloc(1, sizeof(*ilvl));
+        old_flag_write(ilvl, 7, 1, 2);
+        ilvl->campaign_flags_more[2][1] = 1;  /* what the file saved */
+        CHECK(run_ilvl_migrations(ilvl, 1, 1), "migration failed");
+        CHECK(ilvl->campaign_flags_more[2][1] == 1, "a saved flag was overwritten (%d)", ilvl->campaign_flags_more[2][1]);
+        CHECK(run_ilvl_migrations(ilvl, 0, 0), "migration failed");
+        CHECK(ilvl->campaign_flags_more[2][1] == 1, "a record with no schema was changed (%d)", ilvl->campaign_flags_more[2][1]);
+        free(ilvl);
     }
 }
 /******************************************************************************/
@@ -1914,6 +1987,7 @@ int main(int argc, char **argv)
     test_migrations();
     test_migration_hand_to_user();
     test_migration_users_the_file_lacks();
+    test_migration_campaign_flags_more();
     test_container();
     test_inspect();
     test_recfile();

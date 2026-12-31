@@ -423,21 +423,27 @@ void script_process_value(unsigned long var_index, unsigned long plr_range_id, l
   case Cmd_SET_CAMPAIGN_FLAG:
       for (i=plr_start; i < plr_end; i++)
       {
-          intralvl.campaign_flags[i][param1] = saturate_set_signed(param2, 32);
+          int32_t *flag = campaign_flag_ref(i, param1);
+          if (flag != NULL)
+              *flag = saturate_set_signed(param2, 32);
       }
       break;
   case Cmd_ADD_TO_CAMPAIGN_FLAG:
 
       for (i=plr_start; i < plr_end; i++)
       {
-          intralvl.campaign_flags[i][param1] = saturate_set_signed(intralvl.campaign_flags[i][param1] + param2, 32);
+          int32_t *flag = campaign_flag_ref(i, param1);
+          if (flag != NULL)
+              *flag = saturate_set_signed((int64_t)*flag + param2, 32);
       }
       break;
   case Cmd_EXPORT_VARIABLE:
       for (i=plr_start; i < plr_end; i++)
       {
+          int32_t *flag = campaign_flag_ref(i, param3);
           SYNCDBG(8, "Setting campaign flag[%ld][%ld] to %ld.", i, param3, get_condition_value(i, param1, param2));
-          intralvl.campaign_flags[i][param3] = get_condition_value(i, param1, param2);
+          if (flag != NULL)
+              *flag = get_condition_value(i, param1, param2);
       }
       break;
   case Cmd_CREATURE_ENTRANCE_LEVEL:

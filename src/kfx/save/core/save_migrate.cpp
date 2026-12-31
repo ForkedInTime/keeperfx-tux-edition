@@ -10,6 +10,7 @@
 #include "save_migrate.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <iterator>
 #include <vector>
@@ -86,10 +87,54 @@ static int migrate_users_the_file_lacks(struct SaveLoadCtx *context)
     return 0;
 }
 
+/** Whether the file's schema has struct_name but no field_name in it. False when there is no schema. */
+static bool file_struct_lacks_field(const struct SaveLoadCtx *context, const char *struct_name, const char *field_name)
+{
+    const struct SaveFileSchema *schema = (context->decoder != nullptr) ? context->decoder->schema : nullptr;
+    if (schema == nullptr)
+        return false;
+    for (uint32_t index = 0; index < schema->struct_count; index++)
+    {
+        const struct SaveFileStruct *file_struct = &schema->structs[index];
+        if ((file_struct->name == nullptr) || (strcmp(file_struct->name, struct_name) != 0))
+            continue;
+        for (uint32_t field = 0; field < file_struct->field_count; field++)
+        {
+            const struct SaveFileField *file_field = &file_struct->fields[field];
+            if ((file_field->name != nullptr) && (strcmp(file_field->name, field_name) == 0))
+                return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+void save_campaign_flags_from_overlap(struct IntralevelData *ilvl)
+{
+    static_assert(offsetof(struct IntralevelData, next_level)
+        == offsetof(struct IntralevelData, campaign_flags) + sizeof(ilvl->campaign_flags),
+        "next_level must follow campaign_flags, as it did in the builds that wrote over it");
+    static_assert(sizeof(ilvl->next_level) + sizeof(ilvl->ensign_overrides) >= sizeof(ilvl->campaign_flags_more),
+        "the flags of players 5 to 8 lay over next_level and the ensign overrides");
+    memcpy(ilvl->campaign_flags_more, reinterpret_cast<const unsigned char *>(ilvl) + offsetof(struct IntralevelData, next_level),
+        sizeof(ilvl->campaign_flags_more));
+}
+
+/* Not a change of format: the builds that saved no campaign_flags_more wrote the flags of players 5 to 8
+   over next_level and the ensign overrides, whatever their minor. Hence the check of the file's fields. */
+static int migrate_campaign_flags_more(struct SaveLoadCtx *context)
+{
+    if (file_struct_lacks_field(context, "IntralevelData", "campaign_flags_more"))
+        save_campaign_flags_from_overlap(static_cast<struct IntralevelData *>(context->state));
+    return 0;
+}
+
 // NOLINTNEXTLINE(modernize-avoid-c-arrays)
 static const struct SaveMigration save_migrations[] = {
     { "Game", 9, "the hand moves from the keeper to its user", migrate_hand_to_user },
     { "Game", 12, "users the file did not save are nobody", migrate_users_the_file_lacks },
+    { "IntralevelData", UINT16_MAX, "players 5 to 8 keep the campaign flags older builds wrote over next_level",
+        migrate_campaign_flags_more },
     { nullptr, 0, nullptr, nullptr }
 };
 

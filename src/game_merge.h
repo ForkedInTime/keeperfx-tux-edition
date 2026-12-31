@@ -152,6 +152,12 @@ struct IntralevelData {
     
     // list of (1 + levelnum) for all completed levels
     uint32_t levels_completed[LEVELS_COMPLETED_COUNT];
+
+    // The campaign flags of players PLAYER_NEUTRAL (5) to PLAYER6 (8). campaign_flags above holds only
+    // players 0 to 4, and older builds wrote these players' flags over next_level and ensign_overrides,
+    // which follow it. Kept last so that the files laid out by offset keep their layout. Use
+    // campaign_flag_ref() for any player's flag.
+    int32_t campaign_flags_more[PLAYERS_COUNT - PLAYERS_FOR_CAMPAIGN_FLAGS][CAMPAIGN_FLAGS_PER_PLAYER];
 };
 
 
@@ -186,6 +192,7 @@ TbBool set_bonus_level_visibility(LevelNumber bn_lvnum, TbBool visible);
 TbBool emulate_integer_overflow(unsigned short nbits);
 TbBool update_or_create_level_ensign_override(LevelNumber lvnum, short ensign_type);
 struct LevelEnsignOverride *get_level_ensign_override(LevelNumber lvnum);
+int32_t *campaign_flag_ref(long plyr_idx, long flag_idx);
 /******************************************************************************/
 
 #ifdef __cplusplus

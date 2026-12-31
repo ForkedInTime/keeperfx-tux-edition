@@ -35,6 +35,13 @@ const struct SaveMigration *save_migration_get(uint32_t index);
 enum SaveResult save_migrations_run_table(struct SaveLoadCtx *context, const char *struct_name,
     const struct SaveMigration *table, uint32_t count, struct SaveError *err);
 enum SaveResult save_migrations_run(struct SaveLoadCtx *context, const char *struct_name, struct SaveError *err);
+
+struct IntralevelData;
+/** Builds before IntralevelData.campaign_flags_more wrote the flags of players 5 to 8 past the end of
+ *  campaign_flags, over next_level and the first ensign overrides (Heroes' Journey keeps its Void Trap and
+ *  Void Rod rewards in PLAYER5's). For progress such a build saved: gives each of those flags the value
+ *  that build read for it. The bytes stay where they are, so next_level and the overrides keep theirs. */
+void save_campaign_flags_from_overlap(struct IntralevelData *ilvl);
 /******************************************************************************/
 #ifdef __cplusplus
 }

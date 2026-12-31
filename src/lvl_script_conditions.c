@@ -373,7 +373,10 @@ long get_condition_value(PlayerNumber plyr_idx, unsigned char valtype, short val
         dungeon = get_dungeon(plyr_idx);
         return count_creatures_in_dungeon_controlled_and_of_model_flags(dungeon, CMF_IsEvil, CMF_IsSpectator|CMF_IsSpecDigger);
     case SVar_CAMPAIGN_FLAG:
-        return intralvl.campaign_flags[plyr_idx][validx];
+    {
+        const int32_t *flag = campaign_flag_ref(plyr_idx, validx);
+        return (flag != NULL) ? *flag : 0;
+    }
     case SVar_BOX_ACTIVATED:
         dungeon = get_dungeon(plyr_idx);
         return dungeon->box_info.activated[validx];

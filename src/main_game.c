@@ -105,9 +105,10 @@ void reset_script_timers_and_flags(void)
         for (k=0; k<SCRIPT_FLAGS_COUNT; k++)
         {
             dungeon->script_flags[k] = 0;
-            if (freeplay && (plyr_idx < PLAYERS_FOR_CAMPAIGN_FLAGS) && (k < CAMPAIGN_FLAGS_PER_PLAYER))
+            int32_t *flag = freeplay ? campaign_flag_ref(plyr_idx, k) : NULL;
+            if (flag != NULL)
             {
-                intralvl.campaign_flags[plyr_idx][k] = 0;
+                *flag = 0;
             }
         }
     }
