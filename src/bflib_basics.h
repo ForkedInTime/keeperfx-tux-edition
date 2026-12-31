@@ -143,6 +143,8 @@ extern char (*consoleLogArray)[MAX_TEXT_LENGTH];
 extern size_t consoleLogArraySize;
 
 // High level functions - DK specific
+/** True when KFX_NONINTERACTIVE is set: nobody is there to click a dialog (see bflib_basics.c). */
+TbBool dialogs_suppressed(void);
 short warning_dialog(const char *codefile,const int ecode,const char *message) __attribute__ ((nonnull(1, 3)));
 short error_dialog(const char *codefile,const int ecode,const char *message) __attribute__ ((nonnull(1, 3)));
 short error_dialog_fatal(const char *codefile,const int ecode,const char *message) __attribute__ ((nonnull(1, 3)));

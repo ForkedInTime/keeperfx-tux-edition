@@ -907,6 +907,12 @@ static TbBool wait_at_frontend(void)
         if (!loop.error) {
             return true;
         }
+        // Headless (KFX_NONINTERACTIVE), nobody would read the error box the main
+        // menu shows, so a failed -level start ends the game, as it always did.
+        if (dialogs_suppressed()) {
+            exit_keeper = true;
+            return true;
+        }
         clear_flag(game.operation_flags, GOF_SingleLevel);
         clear_flag(start_params.operation_flags, GOF_SingleLevel);
     }

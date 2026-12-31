@@ -127,7 +127,7 @@ int str_appendf(char * buffer, int size, const char * format, ...)
  * the game without a terminal too, so a tty check would suppress dialogs for
  * ordinary players.
  */
-static TbBool dialogs_suppressed(void)
+TbBool dialogs_suppressed(void)
 {
     const char *value = getenv("KFX_NONINTERACTIVE");
     return (value != NULL) && (value[0] != '\0') && (value[0] != '0');
