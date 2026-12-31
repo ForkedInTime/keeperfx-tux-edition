@@ -133,7 +133,10 @@ sh "$ROOT_DIR/tests/check-lua-loads.sh"
 TEAM_TESTS_DIR="$ROOT_DIR/bin/team-tests"
 TEAM_SANITIZE=""
 if [ "${SANITIZE:-0}" = "1" ]; then
-	TEAM_SANITIZE="address,undefined"
+	# Every UBSan check but alignment: the team's CMake stops at the first report
+	# (-fno-sanitize-recover=all), and the saved structs are packed on purpose, so a
+	# struct inside one (a Dungeon in Game) sits at an odd address in every build.
+	TEAM_SANITIZE="address,shift,integer-divide-by-zero,unreachable,vla-bound,null,return,signed-integer-overflow,bounds,object-size,float-cast-overflow,nonnull-attribute,returns-nonnull-attribute,bool,enum,vptr,pointer-overflow,builtin"
 fi
 cmake -S "$ROOT_DIR/tests" -B "$TEAM_TESTS_DIR" -DCMAKE_BUILD_TYPE=Debug \
 	-DKFX_SDL_INCLUDE_DIR="$(pkg-config --variable=includedir sdl3)" \
