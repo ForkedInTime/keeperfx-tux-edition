@@ -64,6 +64,8 @@ enum TbButtonFlags {
     LbBtnF_Enabled    =  0x08,  /**< Informs if the button is enabled and can be clicked, or disabled and grayed out with no reaction to input. */
     LbBtnF_MouseOver  =  0x10,
     LbBtnF_Toggle     =  0x20,
+    LbBtnF_NoClickAway = 0x40,  /** Cannot click outside of entry box to finalize entry */
+    LbBtnF_FakePressed = 0x80,
 };
 
 enum GBoxFlags {
