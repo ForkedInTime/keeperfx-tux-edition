@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Keep the outgoing engine binary when KeeperFX is upgraded, so saved games
-# written by it stay playable.
+# Keep the outgoing engine binary when KeeperFX is upgraded, as a fallback.
 #
-# Why this is needed: a saved game is a raw dump of the engine's `struct Game`,
-# so adding a single field anywhere inside it invalidates every save in
-# existence. That is not a rare event -- an upstream merge added one 4-byte
-# field to `struct Thing`, and because the engine holds 12288 of them,
-# sizeof(struct Game) moved 53269285 -> 53318509 and five saved campaigns
-# stopped loading. `packaging/ci/check-save-format.sh` now catches that before a
-# release ships, and the engine reports it instead of quitting, but neither
-# gives the player their campaign back.
+# Saved games do not need it to keep loading. Since the team's save format
+# (their #5424, October 2026; in every stable since 1.4.0.6062) a save
+# describes its own layout and a later engine reads it field by field, and
+# `packaging/ci/check-save-format.sh` catches a change that would break that
+# before a release ships. The kept engine is for what is left:
+#   - saves from before that format: a raw dump of the engine's `struct Game`,
+#     which only loads in an engine laid out the same way (one 4-byte field
+#     added to `struct Thing` once moved sizeof(struct Game) 53269285 ->
+#     53318509 and five saved campaigns stopped loading);
+#   - a format break the release check had to record (packaging/ci/save-format/);
+#   - going back: a game saved by a newer engine may not open in an older one.
+# So the message must not tell players at every upgrade that their saves
+# depend on it; they carry over.
 #
-# The old engine can: running it against the CURRENT data tree loads its own
+# The old engine can do that: running it against the CURRENT data tree loads its own
 # saves correctly (verified -- the 5488 engine read saves from builds 5391, 5452
 # and 5488 while using a much newer data tree). So only the ~28MB binary has to
 # be kept, not the 1.7GB of game data.
@@ -82,7 +86,7 @@ stash() {
     # make the upgrade's own file operations fail.
     if cp -f -- "$ENGINE" "$target.partial" 2>/dev/null && mv -f -- "$target.partial" "$target"; then
         chmod 755 -- "$target" 2>/dev/null
-        printf '  KeeperFX: kept version %s, so its saved games stay playable (keeperfx-tux-previous).\n' "$version"
+        printf '  KeeperFX: your saved games carry over to the new version; the %s engine is kept as a fallback (keeperfx-tux-previous).\n' "$version"
     else
         rm -f -- "$target.partial"
         printf '  KeeperFX: could not keep a copy of the old engine in %s.\n' "$STASH_DIR" >&2

@@ -108,8 +108,8 @@ It installs as three packages from one recipe: `keeperfx-tux`, the engine, compi
 system's SDL3/ffmpeg/OpenAL rather than bundling copies; `keeperfx-tux-data`, everything KeeperFX
 itself provides — campaigns, graphics, sounds and language files; and `keeperfx-tux-launcher`, the Qt
 launcher, pinned to the same launcher commit the AppImage of that release was built from. You only
-ever ask for the first; pacman brings the other two, and an upgrade keeps the previous engine so
-your saves stay playable.
+ever ask for the first; pacman brings the other two. Your saved games carry over to each new
+version; an upgrade also keeps the previous engine, as a fallback for the rare save that needs it.
 
 On first launch the game directory is assembled at `~/.local/share/keeperfx-alpha` (set `KEEPERFX_HOME`
 to put it elsewhere). Every folder in it is yours; only the game's own files inside are links to the
