@@ -590,22 +590,22 @@ static TbBool process_subfunc(char **line, struct ScriptLine *scline, const stru
         case Cmd_IMPORT:
         {
             long player_id = get_id(player_desc, funscline->tp[0]);
-            if (player_id >= PLAYERS_FOR_CAMPAIGN_FLAGS)
+            if ((player_id < 0) || (player_id >= PLAYERS_COUNT))
             {
                 SCRPTERRLOG("Cannot fetch flag values for player, '%s'", funscline->tp[0]);
                 strcpy(scline->tp[dst], "0");
                 break;
             }
             long flag_id = get_id(campaign_flag_desc, funscline->tp[1]);
-            if (flag_id == -1)
+            const int32_t *flag = campaign_flag_ref(player_id, flag_id);
+            if (flag == NULL)
             {
                 SCRPTERRLOG("Unknown campaign flag name, '%s'", funscline->tp[1]);
                 strcpy(scline->tp[dst], "0");
                 break;
             }
-            SCRPTLOG("Function \"%s\" returned value \"%" PRId32 "\"", funcmd_desc->textptr,
-                     intralvl.campaign_flags[player_id][flag_id]);
-            snprintf(scline->tp[dst], MAX_TEXT_LENGTH, "%" PRId32, intralvl.campaign_flags[player_id][flag_id]);
+            SCRPTLOG("Function \"%s\" returned value \"%" PRId32 "\"", funcmd_desc->textptr, *flag);
+            snprintf(scline->tp[dst], MAX_TEXT_LENGTH, "%" PRId32, *flag);
             break;
         }
         default:

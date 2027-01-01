@@ -38,6 +38,7 @@
 
 #include "kfx/save/SaveManager_Internal.h"
 #include "kfx/save/core/save_bytes.h"
+#include "kfx/save/core/save_migrate.h"
 #include "kfx/save/core/schema/save_tables_decl.h"
 
 namespace {
@@ -46,6 +47,8 @@ const char *const legacy_campaign_progress = "fx1contn.sav";
 const char *const continue_filename = "fx1lastf.sav"; // (merely points to another save file)
 
 #define INTRALEVEL_DATA_V0_SIZE      offsetof(struct IntralevelData, continue_level)
+/* Version 1 as builds before campaign_flags_more wrote it. */
+#define INTRALEVEL_DATA_V1_OLD_SIZE  offsetof(struct IntralevelData, campaign_flags_more)
 #define LEGACY_PROGRESS_FILE_SIZE (CAMPAIGN_FNAME_LEN + sizeof(LevelNumber) + INTRALEVEL_DATA_V0_SIZE)
 #define CONTINUE_DATA_VER 0
 
@@ -89,6 +92,8 @@ bool read_raw_progress(const std::vector<uint8_t> &file, const char *progress_fn
             uint32_t len = 0;
             if ((header.ver == INTRALEVEL_DATA_VER) && (header.len == sizeof(IntralevelData)))
                 len = sizeof(IntralevelData);
+            else if ((header.ver == INTRALEVEL_DATA_VER) && (header.len == INTRALEVEL_DATA_V1_OLD_SIZE))
+                len = INTRALEVEL_DATA_V1_OLD_SIZE;
             else if ((header.ver == 0) && (header.len == INTRALEVEL_DATA_V0_SIZE))
                 len = INTRALEVEL_DATA_V0_SIZE;
             if (len == 0)
@@ -100,6 +105,8 @@ bool read_raw_progress(const std::vector<uint8_t> &file, const char *progress_fn
             if (file.size() - pos < len)
                 return false;
             memcpy(ilvl, &file[pos], len);
+            if (len < sizeof(IntralevelData))
+                save_campaign_flags_from_overlap(ilvl);
             return true;
         }
         SAVEWARN("progress file \"%s\" has an unrecognised chunk (id %08" PRIx32 ")", progress_fname, header.id);
@@ -174,10 +181,15 @@ bool read_legacy_progress(const char *cmpgn_fname, IntralevelData *ilvl)
     if (strcasecmp(legacy_fname, cmpgn_fname) != 0)
         return false;
     memset(ilvl, 0, sizeof(IntralevelData));
+    // The 64-bit layout stored each flag in 8 bytes, so what lay past its flags isn't the flags of players
+    // 5 to 8 as later builds wrote them; they stay zero there.
     if (file.size() == LEGACY_LP64_PROGRESS_FILE_SIZE)
         decode_lp64_intralevel_v0(file.data() + CAMPAIGN_FNAME_LEN + sizeof(lvnum), ilvl);
     else
+    {
         memcpy(ilvl, file.data() + CAMPAIGN_FNAME_LEN + sizeof(lvnum), INTRALEVEL_DATA_V0_SIZE);
+        save_campaign_flags_from_overlap(ilvl);
+    }
     ilvl->continue_level = encode_continue_level(lvnum);
     return true;
 }

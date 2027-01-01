@@ -18,6 +18,7 @@
 /******************************************************************************/
 #include "kfx_memory.h"
 #include "pre_inc.h"
+#include <ctype.h>
 #include "config_crtrmodel.h"
 #include "globals.h"
 #include "game_merge.h"
@@ -287,7 +288,7 @@ TbBool parse_creaturemodel_attributes_blocks(long crtr_model,char *buf,long len,
       switch (cmd_num)
       {
       case 1: // NAME
-          // Name is ignored - it is defined in creature.cfg
+          // Name is ignored - it was registered before loading the model
           break;
       case 2: // HEALTH
           if (get_conf_parameter_single(buf,&pos,len,word_buf,sizeof(word_buf)) > 0)
@@ -2793,108 +2794,194 @@ TbBool parse_creaturemodel_sounds_blocks(long crtr_model,char *buf,long len,cons
     return true;
 }
 
-static TbBool load_creaturemodel_config_file(long crtr_model, const char *fname, unsigned short flags)
+static char *read_creature_config(const char *fname, int32_t *len)
 {
-    SYNCDBG(0,"%s model %ld from file \"%s\".",((flags & CnfLd_ListOnly) == 0)?"Reading":"Parsing",crtr_model,fname);
-    add_loaded_file_checksum(fname);
-    long len = LbFileLengthRnc(fname);
-    if (len < MIN_CONFIG_FILE_SIZE)
-    {
-        return false;
+    *len = LbFileLengthRnc(fname);
+    if (*len < MIN_CONFIG_FILE_SIZE) {
+        return NULL;
     }
-    char* buf = (char*)KfxCalloc(len + 256, 1);
-    if (buf == NULL)
-        return false;
-    // Loading file data
-    len = LbFileLoadAt(fname, buf);
-    TbBool result = (len > 0);
-    // Parse blocks of the config file
-    if (result)
-    {
-        parse_creaturemodel_attributes_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_attraction_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_annoyance_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_senses_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_appearance_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_experience_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_jobs_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_sprites_blocks(crtr_model, buf, len, fname, flags);
-        parse_creaturemodel_sounds_blocks(crtr_model, buf, len, fname, flags);
+    char *buf = (char *)KfxCalloc(*len + 256, 1);
+    if (buf != NULL) {
+        *len = LbFileLoadAt(fname, buf);
+        if (*len <= 0) {
+            KfxFree(buf);
+            return NULL;
+        }
     }
-    // Freeing and exiting
-    KfxFree(buf);
-    return result;
+    return buf;
 }
 
-/* @comment
- *     The loading items of load_creaturemodel_config and load_creaturemodel_config_for_mod need to be consistent.
- */
-static TbBool load_creaturemodel_config_for_mod(ThingModel crmodel, unsigned short flags, const char *conf_fnstr, const struct ModConfigItem *mod_item)
+static int compare_creature_names(const void *a, const void *b)
 {
-    set_flag(flags, CnfLd_IgnoreErrors);
-
-    TbBool result = false;
-    const struct ModExistState *mod_state = &mod_item->state;
-    char* fname = NULL;
-    char mod_dir[256] = {0};
-    sprintf(mod_dir, "%s/%s", MODS_DIR_NAME, mod_item->name);
-
-    if (mod_state->crtr_data)
-    {
-        fname = get_mod_file_path_fmt(mod_dir, FGrp_CrtrData, "%s.cfg", conf_fnstr);
-        if (fname && strlen(fname) > 0)
-        {
-            result |= load_creaturemodel_config_file(crmodel, fname, flags);
-        }
-    }
-
-    if (mod_state->cmpg_crtrs)
-    {
-        fname = get_mod_file_path_fmt(mod_dir, FGrp_CmpgCrtrs,"%s.cfg",conf_fnstr);
-        if (fname && strlen(fname) > 0)
-        {
-            result |= load_creaturemodel_config_file(crmodel, fname, flags);
-        }
-    }
-
-    if (mod_state->cmpg_lvls)
-    {
-        fname = get_mod_file_path_fmt(mod_dir, FGrp_CmpgLvls, "map%05d.%s.cfg", get_level_number(), conf_fnstr);
-        if (fname && strlen(fname) > 0)
-        {
-            result |= load_creaturemodel_config_file(crmodel, fname, flags);
-        }
-    }
-
-    return result;
+    return strcmp((const char *)a, (const char *)b);
 }
 
-static TbBool load_creaturemodel_config_for_mod_list(ThingModel crmodel, unsigned short flags, const char *conf_fnstr, const struct ModConfigItem *mod_items, long mod_cnt)
+static void discover_creature_files(const char *mod_dir, short group, const char *prefix)
 {
-    TbBool result = false;
-
-    for (long i=0; i<mod_cnt; i++)
-    {
-        const struct ModConfigItem *mod_item = mod_items + i;
-        if (mod_item->state.mod_dir == 0)
+    const char *pattern = get_mod_file_path_fmt(mod_dir, group, "%s*.cfg", prefix);
+    if (!pattern[0]) {
+        return;
+    }
+    struct TbFileEntry entry;
+    struct TbFileFind *files = LbFileFindFirst(pattern, &entry);
+    if (files == NULL) {
+        return;
+    }
+    size_t prefix_len = strlen(prefix);
+    // Collected first and appended in name order: Windows (NTFS) lists a folder
+    // comparing names in upper case and this edition's file search in lower
+    // case. They disagree where a name has an underscore, so appending in
+    // listing order would number a campaign's extra creatures differently.
+    char (*found)[COMMAND_WORD_LEN] = NULL;
+    size_t found_count = 0;
+    size_t found_cap = 0;
+    do {
+        const char *file = entry.Filename;
+        if (strncasecmp(file, prefix, prefix_len) != 0) {
             continue;
-
-        result |= load_creaturemodel_config_for_mod(crmodel, flags, conf_fnstr, mod_item);
+        }
+        const char *stem = file + prefix_len;
+        size_t size = strspn(stem, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_");
+        char name[COMMAND_WORD_LEN];
+        if (!size || size >= sizeof(name) || strcasecmp(stem + size, ".cfg") != 0) {
+            continue;
+        }
+        for (size_t i = 0; i < size; i++) {
+            name[i] = (char)toupper((unsigned char)stem[i]);
+        }
+        name[size] = 0;
+        if (get_id(creature_desc, name) >= 0 || strcmp(name, "NOCREATURE") == 0) {
+            continue;
+        }
+        int32_t len;
+        char *buf = read_creature_config(get_mod_file_path(mod_dir, group, file), &len);
+        if (buf == NULL) {
+            continue;
+        }
+        int32_t pos = 0;
+        TbBool creature = find_conf_block(buf, &pos, len, "attributes") >= 0;
+        KfxFree(buf);
+        if (!creature) {
+            continue;
+        }
+        if (found_count == found_cap) {
+            size_t cap = found_cap ? found_cap * 2 : 16;
+            void *grown = realloc(found, cap * sizeof(*found));
+            if (grown == NULL) {
+                ERRORLOG("Cannot allocate the list of creature files");
+                break;
+            }
+            found = grown;
+            found_cap = cap;
+        }
+        memcpy(found[found_count++], name, sizeof(name));
+    } while (LbFileFindNext(files, &entry) >= 0);
+    LbFileFindEnd(files);
+    if (found_count > 1) {
+        qsort(found, found_count, sizeof(*found), compare_creature_names);
     }
-
-    return result;
+    for (size_t i = 0; i < found_count; i++) {
+        // foo.cfg and FOO.cfg name the same creature: keep one.
+        if (i > 0 && strcmp(found[i], found[i - 1]) == 0) {
+            continue;
+        }
+        if (!append_creature_type(found[i])) {
+            WARNLOG("Too many creature types, cannot add %s", found[i]);
+            break;
+        }
+    }
+    free(found);
 }
 
-/* @function description
- *     Load model configuration for a creature.
- *     Splitting ThingModel into conf_crmodel and crmodel, So specific/different configuration can be loaded for crmodel.
- * @comment
- *     The loading items of load_creaturemodel_config and load_creaturemodel_config_for_mod need to be consistent.
- */
+struct CreatureConfigLoad {
+    const char *name;
+    ThingModel model;
+    unsigned short flags;
+    TbBool loaded;
+};
+
+static void process_creature_config(struct CreatureConfigLoad *load, const char *mod_dir, short group)
+{
+    char prefix[32] = "";
+    if (group == FGrp_CmpgLvls) {
+        snprintf(prefix, sizeof(prefix), "map%05d.", (int)get_level_number());
+    }
+    if (load->name == NULL) {
+        discover_creature_files(mod_dir, group, prefix);
+        return;
+    }
+    const char *fname = get_mod_file_path_fmt(mod_dir, group, "%s%s.cfg", prefix, load->name);
+    if (!fname[0]) {
+        return;
+    }
+    ThingModel crtr_model = load->model;
+    unsigned short flags = load->flags;
+    if (mod_dir != NULL || load->loaded) {
+        set_flag(flags, CnfLd_IgnoreErrors);
+    }
+    SYNCDBG(0,"Reading model %d from file \"%s\".", crtr_model, fname);
+    add_loaded_file_checksum(fname);
+    int32_t len;
+    char *buf = read_creature_config(fname, &len);
+    if (buf == NULL) {
+        return;
+    }
+    parse_creaturemodel_attributes_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_attraction_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_annoyance_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_senses_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_appearance_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_experience_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_jobs_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_sprites_blocks(crtr_model, buf, len, fname, flags);
+    parse_creaturemodel_sounds_blocks(crtr_model, buf, len, fname, flags);
+    KfxFree(buf);
+    load->loaded = true;
+}
+
+static void process_mod_creatures(struct CreatureConfigLoad *load, const struct ModConfigItem *items, int32_t count)
+{
+    for (int32_t i = 0; i < count; i++) {
+        const struct ModExistState *state = &items[i].state;
+        if (!state->mod_dir) {
+            continue;
+        }
+        char mod_dir[256];
+        snprintf(mod_dir, sizeof(mod_dir), "%s/%s", MODS_DIR_NAME, items[i].name);
+        if (state->crtr_data) {
+            process_creature_config(load, mod_dir, FGrp_CrtrData);
+        }
+        if (state->cmpg_crtrs) {
+            process_creature_config(load, mod_dir, FGrp_CmpgCrtrs);
+        }
+        if (state->cmpg_lvls) {
+            process_creature_config(load, mod_dir, FGrp_CmpgLvls);
+        }
+    }
+}
+
+static void process_creature_sources(struct CreatureConfigLoad *load)
+{
+    process_creature_config(load, NULL, FGrp_CrtrData);
+    process_mod_creatures(load, mods_conf.after_base_item, mods_conf.after_base_cnt);
+    process_creature_config(load, NULL, FGrp_CmpgCrtrs);
+    process_mod_creatures(load, mods_conf.after_campaign_item, mods_conf.after_campaign_cnt);
+    process_creature_config(load, NULL, FGrp_CmpgLvls);
+    process_mod_creatures(load, mods_conf.after_map_item, mods_conf.after_map_cnt);
+}
+
+void discover_creature_types(void)
+{
+    if (game.conf.crtr_conf.model_count < 1) {
+        return;
+    }
+    struct CreatureConfigLoad discovery = {0};
+    process_creature_sources(&discovery);
+}
+
 TbBool load_creaturemodel_config(ThingModel conf_crmodel, ThingModel crmodel, unsigned short flags)
 {
-    if ((flags & CnfLd_AcceptPartial) == 0)
-    {
+    if ((flags & CnfLd_AcceptPartial) == 0) {
         init_creature_model_stats(crmodel);
     }
     set_flag(flags, CnfLd_AcceptPartial);
@@ -2902,68 +2989,17 @@ TbBool load_creaturemodel_config(ThingModel conf_crmodel, ThingModel crmodel, un
     char conf_fnstr[COMMAND_WORD_LEN];
     snprintf(conf_fnstr, COMMAND_WORD_LEN, "%s", get_conf_parameter_text(creature_desc, conf_crmodel));
     strtolower(conf_fnstr);
-    if (strlen(conf_fnstr) == 0)
-    {
+    if (!conf_fnstr[0]) {
         WARNMSG("Cannot get config file name[%d] for creature[%d].", conf_crmodel, crmodel);
         return false;
     }
 
-    char* fname = get_game_file_path_fmt(FGrp_CrtrData, "%s.cfg", conf_fnstr);
-    TbBool result = (fname != NULL && load_creaturemodel_config_file(crmodel, fname, flags));
-    if (result)
-    {
-        set_flag(flags, CnfLd_IgnoreErrors);
-    }
-
-    if (mods_conf.after_base_cnt > 0)
-    {
-        result |= load_creaturemodel_config_for_mod_list(crmodel, flags, conf_fnstr, mods_conf.after_base_item, mods_conf.after_base_cnt);
-        if (result)
-        {
-            set_flag(flags, CnfLd_IgnoreErrors);
-        }
-    }
-
-    fname = get_game_file_path_fmt(FGrp_CmpgCrtrs,"%s.cfg",conf_fnstr);
-    if (fname && strlen(fname) > 0)
-    {
-        result |= load_creaturemodel_config_file(crmodel, fname, flags);
-        if (result)
-        {
-            set_flag(flags, CnfLd_IgnoreErrors);
-        }
-    }
-
-    if (mods_conf.after_campaign_cnt > 0)
-    {
-        result |= load_creaturemodel_config_for_mod_list(crmodel, flags, conf_fnstr, mods_conf.after_campaign_item, mods_conf.after_campaign_cnt);
-        if (result)
-        {
-            set_flag(flags, CnfLd_IgnoreErrors);
-        }
-    }
-
-    fname = get_game_file_path_fmt(FGrp_CmpgLvls, "map%05d.%s.cfg", get_level_number(), conf_fnstr);
-    if (fname && strlen(fname) > 0)
-    {
-        result |= load_creaturemodel_config_file(crmodel, fname, flags);
-        if (result)
-        {
-            set_flag(flags, CnfLd_IgnoreErrors);
-        }
-    }
-
-    if (mods_conf.after_map_cnt > 0)
-    {
-        result |= load_creaturemodel_config_for_mod_list(crmodel, flags, conf_fnstr, mods_conf.after_map_item, mods_conf.after_map_cnt);
-        // last one does not need to set CnfLd_IgnoreErrors
-    }
-
-    if (!result)
-    {
+    struct CreatureConfigLoad load = {conf_fnstr, crmodel, flags, false};
+    process_creature_sources(&load);
+    if (!load.loaded) {
         ERRORLOG("Unable to load a complete model config file[%s] for creature[%s].", creature_code_name(conf_crmodel), creature_code_name(crmodel));
     }
-    return result;
+    return load.loaded;
 }
 
 TbBool load_default_creaturemodel_config(ThingModel crmodel, unsigned short flags)

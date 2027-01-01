@@ -20,6 +20,7 @@
 
 #include "kfx/save/SaveManager_Internal.h"
 #include "kfx/save/core/save_bytes.h"
+#include "kfx/save/core/save_migrate.h"
 #include "kfx/save/core/schema/save_tables_decl.h"
 /******************************************************************************/
 enum SaveResult SaveManager::WriteReplayHeader(TbFileHandle file, const CatalogueEntry *centry,
@@ -175,6 +176,11 @@ enum SaveResult SaveManager::ReadReplayHeader(TbFileHandle file, CatalogueEntry 
             uint32_t used;
             save_decoder_set_chunk_flags(out_dec, flags);
             result = save_decode_record(out_dec, desc, data.get(), len, &used, dst, err);
+            if ((result == SVR_Ok) && (id == SCID_Level))
+            {
+                SaveLoadCtx context = { ilvl, out_dec, reader.minor };
+                result = save_migrations_run(&context, "IntralevelData", err);
+            }
             if (result != SVR_Ok)
                 return fail_freeing_decoder(out_dec, out_schema, result);
             if (id == SCID_Meta) have_meta = true;

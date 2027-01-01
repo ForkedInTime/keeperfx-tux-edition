@@ -236,6 +236,19 @@ void update_extra_levels_visibility(void)
 {
 }
 
+/**
+ * The campaign flag flag_idx of player plyr_idx in the running campaign, or NULL for a player or flag
+ * there is none of. Players 0 to 4 are in campaign_flags, the others in campaign_flags_more.
+ */
+int32_t *campaign_flag_ref(long plyr_idx, long flag_idx)
+{
+    if ((plyr_idx < 0) || (plyr_idx >= PLAYERS_COUNT) || (flag_idx < 0) || (flag_idx >= CAMPAIGN_FLAGS_PER_PLAYER))
+        return NULL;
+    if (plyr_idx < PLAYERS_FOR_CAMPAIGN_FLAGS)
+        return &intralvl.campaign_flags[plyr_idx][flag_idx];
+    return &intralvl.campaign_flags_more[plyr_idx - PLAYERS_FOR_CAMPAIGN_FLAGS][flag_idx];
+}
+
 struct LevelEnsignOverride *get_level_ensign_override(LevelNumber lvnum)
 {
     for (int i = 0; i < ENSIGN_OVERRIDES_COUNT; i++)

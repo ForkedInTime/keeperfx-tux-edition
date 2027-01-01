@@ -92,6 +92,69 @@ prepare() {
     printf '  Its saves live in %s/save and are separate from your current game.\n' "$dest"
 }
 
+# A keeperfx.cfg key's value as the engine reads it: the key in any case, the last line with it.
+# Prints nothing and fails if no line has the key.
+cfg_value() {
+    awk -v key="$2" '
+        { sub(/\r$/, ""); i = index($0, "="); if (i == 0) next
+          k = substr($0, 1, i - 1); gsub(/^[ \t]+|[ \t]+$/, "", k)
+          if (tolower(k) == tolower(key)) { v = substr($0, i + 1); found = 1 } }
+        END { if (!found) exit 1; gsub(/^[ \t]+|[ \t]+$/, "", v); print v }' "$1"
+}
+# Engines from before DISPLAY_MODE and RESOLUTION read only INGAME_RES, and without one cannot open
+# a screen at all. The launcher turns a player's INGAME_RES into those keys once the engine has them,
+# so a game directory copied from the live one after that has none. This writes into this directory's
+# copy the INGAME_RES (and FRONTEND_RES) those engines read the same way, as the launcher does when a
+# player goes back to such an engine (displaymode.h, legacyResolutions and restoreLegacy). The new
+# keys stay: an engine that reads them ignores INGAME_RES beside them.
+legacy_display_cfg() {
+    local cfg=$1 mode resolution word size ingame='' fullscreen=0 entry
+    [ -f "$cfg" ] || return 0
+    cfg_value "$cfg" INGAME_RES >/dev/null && return 0
+    mode=$(cfg_value "$cfg" DISPLAY_MODE)
+    local has_mode=$?
+    resolution=$(cfg_value "$cfg" RESOLUTION)
+    local has_resolution=$?
+    [ "$has_mode" -eq 0 ] || [ "$has_resolution" -eq 0 ] || return 0
+    # The engine reads DISPLAY_MODE's first word, in any case; one it does not know is borderless
+    mode=$(printf '%s\n' "$mode" | awk '{ print toupper($1) }')
+    case "$mode" in
+        WINDOWED|FULLSCREEN|SPAN_ALL) ;;
+        *) mode=BORDERLESS ;;
+    esac
+    if [ "$mode" = SPAN_ALL ]; then
+        ingame=ALL
+    elif [ "$mode" = BORDERLESS ]; then
+        ingame=DESKTOP
+    else
+        [ "$mode" = FULLSCREEN ] && fullscreen=1
+        # RESOLUTION's sizes the engine understands, in order: DESKTOP in any case, or WxH above 0
+        local -a resolution_words=()
+        read -r -a resolution_words <<< "$resolution"
+        for word in "${resolution_words[@]}"; do
+            if [ "$(printf '%s' "$word" | tr '[:lower:]' '[:upper:]')" = DESKTOP ]; then
+                size=DESKTOP
+            elif [[ $word =~ ^([0-9]+)x([0-9]+)$ ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt 0 ] \
+                 && [ "$((10#${BASH_REMATCH[2]}))" -gt 0 ]; then
+                size="$((10#${BASH_REMATCH[1]}))x$((10#${BASH_REMATCH[2]}))"
+            else
+                continue
+            fi
+            if [ "$size" = DESKTOP ]; then
+                entry=$([ "$fullscreen" -eq 1 ] && echo DESKTOP_FULL || echo DESKTOP)
+            else
+                entry=$size$([ "$fullscreen" -eq 1 ] && echo x32 || echo w32)
+            fi
+            ingame="${ingame:+$ingame }$entry"
+        done
+        [ -n "$ingame" ] || ingame=$([ "$fullscreen" -eq 1 ] && echo DESKTOP_FULL || echo DESKTOP)
+    fi
+    [ -z "$(tail -c 1 -- "$cfg")" ] || printf '\n' >> "$cfg"
+    printf 'INGAME_RES=%s\n' "$ingame" >> "$cfg"
+    if ! cfg_value "$cfg" FRONTEND_RES >/dev/null; then
+        printf 'FRONTEND_RES=640x480w32 %s %s\n' "${ingame%% *}" "${ingame%% *}" >> "$cfg"
+    fi
+}
 case "${1-}" in
   --forget)
       [ -n "${2-}" ] || die "usage: keeperfx-tux-previous --forget <version>"
@@ -125,6 +188,7 @@ $(printf '  %s\n' $versions)"
 
 dest="$PREV_HOME/$version"
 [ -x "$dest/keeperfx" ] || prepare "$version" "$engine" "$dest"
+legacy_display_cfg "$dest/keeperfx.cfg"
 
 cd -- "$dest" || die "cannot enter $dest"
 exec ./keeperfx "${@:2}"

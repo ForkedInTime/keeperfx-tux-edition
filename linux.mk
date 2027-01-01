@@ -162,7 +162,6 @@ src/frontmenu_saves.c \
 src/frontmenu_saves_data.cpp \
 src/frontmenu_select_data.cpp \
 src/frontmenu_specials.c \
-src/game_heap.c \
 src/game_legacy.c \
 src/game_loop.c \
 src/game_lghtshdw.c \
@@ -386,7 +385,20 @@ src/kfx/renderer/opengl/world/GLKeeperSpriteCache.cpp \
 src/kfx/renderer/opengl/world/GLWorldViewRenderer.cpp \
 src/kfx/renderer/opengl/world/KeeperSpriteDecode.cpp \
 src/kfx/tilesets/TileSetLoader.cpp \
-src/kfx/tilesets/TileSetScan.c
+src/kfx/tilesets/TileSetScan.c \
+src/kfx/audio/BusLimiter.cpp \
+src/kfx/display/Display.cpp \
+src/kfx/display/DisplayPlacement.cpp \
+src/kfx/display/DisplaySettings.cpp \
+src/kfx/log/KfxLog.cpp \
+src/kfx/palette/PaletteCache.c \
+src/kfx/palette/PaletteRegistry.c \
+src/kfx/palette/PaletteTables.c \
+src/kfx/save/SaveSpriteNames.cpp \
+src/kfx/sprites/CreatureSpriteLoader.cpp \
+src/kfx/sprites/CreatureSpriteStore.cpp \
+src/kfx/sprites/JtyFrameSource.cpp \
+src/kfx/sprites/ModZipFrameSource.cpp
 
 KFX_C_SOURCES = $(filter %.c,$(KFX_SOURCES))
 KFX_CXX_SOURCES = $(filter %.cpp,$(KFX_SOURCES))

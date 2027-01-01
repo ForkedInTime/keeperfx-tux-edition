@@ -39,6 +39,7 @@
 #include "bflib_mouse.h" // LbMouseOnBeginSwap/EndSwap -- submits the cursor sprite around present
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h> // IMG_SavePNG (screenshots), Todo : move to platform layer
+#include <atomic>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -119,6 +120,8 @@ struct RendererOpenGL::Impl {
     GLFrameData frames[2];
     int write_idx  = 0; // which frames[] slot Submit* is currently appending into
     int render_idx = 0; // which frames[] slot the render thread is consuming (only valid between Signal() and the matching WaitForCompletion())
+
+    std::atomic<uint64_t> completed_frames{0}; // render thread writes, game thread reads
 
     bool init_ok         = false; // set by render_thread_init(), read after Start() returns
     bool functions_loaded = false; // guards render_thread_cleanup() from calling gl* before GLFunctions_Load() ran
@@ -404,6 +407,18 @@ void RendererOpenGL::render_thread_init()
         return;
     }
 
+    if (GLCaps_IsCpuDriver(caps.renderer))
+    {
+        if (!GLStartupOptions_Get().allow_cpu_driver)
+        {
+            GLERR("OpenGL could not start: \"%s\" draws on the processor, not a graphics card. "
+                  "Switching to the software renderer. -glallowcpu forces OpenGL.", caps.renderer.c_str());
+            fail_init("there is no graphics card driver, so OpenGL would run very slowly on the processor");
+            return;
+        }
+        GLWARN("\"%s\" draws on the processor; using OpenGL anyway because of -glallowcpu.", caps.renderer.c_str());
+    }
+
     const int32_t screen_w = (int32_t)RendererPhysicalWidth();
     const int32_t screen_h = (int32_t)lbDisplay.PhysicalScreenHeight;
     const int32_t max_side = GLCaps_MaxScreenSide(caps);
@@ -632,6 +647,10 @@ void RendererOpenGL::render_thread_work()
         KFX_ZONE_COLOR("RendererOpenGL::PresentScreenTarget", KFX_COLOR_RENDER_GPU);
         m_impl->PresentScreenTarget(fd);
     }
+
+    // Not +1: a blocking palette fade draws this same frame again, so it is only
+    // done once a newer one has been drawn.
+    m_impl->completed_frames.store(fd.sealed_frame_number, std::memory_order_release);
 }
 
 void RendererOpenGL::render_thread_present()
@@ -953,6 +972,11 @@ void RendererOpenGL::WaitIdle()
 {
     if (m_impl != nullptr)
         m_impl->thread_mgr.WaitForCompletion();
+}
+
+uint64_t RendererOpenGL::CompletedFrame() const
+{
+    return m_impl != nullptr ? m_impl->completed_frames.load(std::memory_order_acquire) : 0;
 }
 
 bool RendererOpenGL::BeginFrame()

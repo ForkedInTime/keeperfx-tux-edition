@@ -39,6 +39,7 @@
 #include "gui_topmsg.h"
 #include "room_jobs.h"
 #include "creature_states.h"
+#include "kfx/sprites/CreatureSprites.h"
 #include "post_inc.h"
 
 #ifdef __cplusplus
@@ -321,6 +322,11 @@ void set_thing_animation(struct Thing *thing, long animation_index, long speed)
 {
     thing->anim_sprite = get_td_animation_sprite(animation_index);
     thing->max_frames = keepersprite_frames(thing->anim_sprite);
+    // Only starts a background load; no game state changes. Out-of-range sprites were already logged above.
+    const unsigned short anim_sprite = thing->anim_sprite;
+    if ((anim_sprite < CREATURE_FRAMELIST_LENGTH)
+        || ((anim_sprite >= KEEPERSPRITE_ADD_OFFSET) && (anim_sprite < KEEPERSPRITE_ADD_OFFSET + KEEPERSPRITE_ADD_NUM)))
+        CreatureSprites_RequestAnimation((uint32_t)keepersprite_index(anim_sprite));
     if (speed != -1) {
         thing->anim_speed = speed;
     }

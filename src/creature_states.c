@@ -1563,13 +1563,26 @@ static short process_creature_being_dropped(struct Thing *creatng)
     // Check job which we can do after dropping at these coordinates
     CreatureJob new_job;
     struct Room* room = room_get(slb->room_index);
-    if ((!room_is_invalid(room)) && (room->owner != creatng->holding_player))
+    // Outside any room, room is the placeholder game.rooms[0]: its owner means
+    // nothing, so a drop there is the keeper's own drop, as it was before allied
+    // rooms took prisoners.
+    if (room_is_invalid(room) || (room->owner == creatng->holding_player))
+    {
+        new_job = get_job_for_subtile(creatng, stl_x, stl_y, JoKF_AssignHumanDrop);
+    }
+    else if (!players_are_mutual_allies(creatng->holding_player, room->owner))
+    {
+        new_job = Job_NULL;
+    }
+    else if (players_are_mutual_allies(creatng->owner, room->owner))
     {
         new_job = Job_NULL;
     }
     else
     {
-        new_job = get_job_for_subtile(creatng, stl_x, stl_y, JoKF_AssignHumanDrop);
+        // A creature the ally isn't allied with, dropped into the ally's room, takes
+        // that room's job: an allied prison or torture chamber takes it in.
+        new_job = get_job_for_subtile(creatng, stl_x, stl_y, JoKF_AssignCeatureInit);
     }
     // Most tasks are disabled while creature is a chicken
     if (!creature_under_spell_effect(creatng, CSAfF_Chicken))

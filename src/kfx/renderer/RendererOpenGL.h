@@ -23,6 +23,7 @@ public:
     void PresentFrame() override;
     float LastPresentWaitMs() const override { return m_present_wait_ms; }
     void WaitIdle() override;
+    uint64_t CompletedFrame() const override;
 
     BackendCapabilities GetCapabilities() const override { return BackendCapabilities{ 1 }; }
     bool CanDraw() const override

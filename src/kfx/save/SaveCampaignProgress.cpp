@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "kfx/save/core/save_bytes.h"
+#include "kfx/save/core/save_migrate.h"
 
 namespace campaignprogress {
 
@@ -72,6 +73,10 @@ static enum SaveResult parse(const std::vector<uint8_t> &file, IntralevelData *i
     memset(&decoded, 0, sizeof(decoded));
     uint32_t used = 0;
     result = save_decode_record(&decoder, &save_desc_IntralevelData, ilvl_bytes.get(), ilvl_len, &used, &decoded, err);
+    if (result != SVR_Ok)
+        return result;
+    SaveLoadCtx context = { &decoded, &decoder, reader.minor };
+    result = save_migrations_run(&context, "IntralevelData", err);
     if (result != SVR_Ok)
         return result;
     memcpy(ilvl, &decoded, sizeof(decoded));

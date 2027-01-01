@@ -83,6 +83,8 @@ SAVE_STRUCT(IntralevelData, struct IntralevelData,
     SAVE_SUB_ARRAY(struct IntralevelData, ensign_overrides, LevelEnsignOverride),
     SAVE_FIELD(struct IntralevelData, continue_level, SV_U32),
     SAVE_ARRAY(struct IntralevelData, levels_completed, SV_U32),
+    /* Saved only: a resync between this build and one without the field keeps the same layout. */
+    SAVE_ARRAY2_EX(struct IntralevelData, campaign_flags_more, SV_I32, .flags = SVF_SAVE),
 );
 
 SAVE_STRUCT(LevelEnsignOverride, struct LevelEnsignOverride,

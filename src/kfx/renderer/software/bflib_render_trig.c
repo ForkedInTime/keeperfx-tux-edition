@@ -3024,7 +3024,7 @@ void trig_render_md09(struct TrigLocalRend *tlr)
 
 /**
  * Translucent sprite rendering - used for creature shadows.
- * Samples from 256x256 sprite texture (big_scratch buffer) and blends with
+ * Samples from 256x256 sprite texture (the shadow decode buffer in engine_render.c) and blends with
  * screen using fade table for shadow transparency effect.
  * 
  * Texture coordinate packing:
@@ -3036,7 +3036,7 @@ void trig_render_md09(struct TrigLocalRend *tlr)
 void trig_render_md10(struct TrigLocalRend *tlr)
 {
     struct PolyPoint *polygon_point;
-    unsigned char *m;  // texture map (256x256 sprite in big_scratch)
+    unsigned char *m;  // texture map (256x256 sprite in the shadow decode buffer)
     unsigned char *f;  // fade/transparency table
     uint32_t texture_v_step_fixed;
 

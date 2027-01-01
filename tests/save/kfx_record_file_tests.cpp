@@ -11,6 +11,7 @@
 #include "post_inc.h"
 
 #include <cstdarg>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -18,11 +19,6 @@
 #include "MemoryFileSystem.h"
 #include "kfx/save/SaveManager_Internal.h"
 #include "kfx/save/core/schema/save_tables_decl.h"
-
-// The save manager logs through these; the tests don't need the lines.
-extern "C" int LbJustLog(const char *, ...) { return 0; }
-extern "C" int LbWarnLog(const char *, ...) { return 0; }
-extern "C" int LbErrorLog(const char *, ...) { return 0; }
 
 static int checks;
 static int fails;
@@ -103,6 +99,54 @@ static void test_continue_files()
     expect("a link is not a progress file", campaignprogress::Read(fs, "last.sav", &il2, &custom, &err) != SVR_Ok);
 }
 
+// A progress file from a build without campaign_flags_more: that build wrote players 5 to 8's flags over next_level
+// and ensign_overrides, so reading the file takes them from there. A file with the field is read as written.
+static void test_progress_campaign_flags_more()
+{
+    MemoryFileSystem fs;
+    SaveError err;
+    static IntralevelData il, il2;
+    std::vector<uint8_t> custom;
+    memset(&il, 0, sizeof(il));
+    il.campaign_flags[0][0] = 11;
+    int32_t overlap[sizeof(il.campaign_flags_more) / sizeof(int32_t)];
+    memset(overlap, 0, sizeof(overlap));
+    overlap[2 * CAMPAIGN_FLAGS_PER_PLAYER + 1] = 2;   // PLAYER5 (7), flag 1
+    overlap[2 * CAMPAIGN_FLAGS_PER_PLAYER + 4] = 1;   // PLAYER5, flag 4
+    // PLAYER6 (8), flag 5. Not flags whose bytes hold an ensign's active flag (every 7th byte from next_level + 8,
+    // such as PLAYER6 flag 6's lowest): reading turns that byte into 0 or 1, as older builds read it too.
+    overlap[3 * CAMPAIGN_FLAGS_PER_PLAYER + 5] = -5;
+    memcpy(reinterpret_cast<unsigned char *>(&il) + offsetof(IntralevelData, next_level), overlap, sizeof(overlap));
+
+    SaveStructDesc old_desc = save_desc_IntralevelData;
+    old_desc.field_count -= 1;
+    expect("campaign_flags_more is the progress file's last field",
+        strcmp(save_desc_IntralevelData.fields[old_desc.field_count].name, "campaign_flags_more") == 0);
+    expect("progress without campaign_flags_more written",
+        savefile::detail::WriteRecords(fs, "old.cid", SFK_Continue, &old_desc, &il, sizeof(il), 1));
+    memset(&il2, 0x55, sizeof(il2));
+    expect("progress without campaign_flags_more read", campaignprogress::Read(fs, "old.cid", &il2, &custom, &err) == SVR_Ok);
+    expect("player 5's flags come from where the older build wrote them",
+        il2.campaign_flags_more[2][1] == 2 && il2.campaign_flags_more[2][4] == 1 && il2.campaign_flags_more[2][0] == 0);
+    expect("player 6's flag 5 comes from where the older build wrote it", il2.campaign_flags_more[3][5] == -5);
+    expect("player 0's flag is unchanged", il2.campaign_flags[0][0] == 11);
+    expect("what the older build wrote there is still read as itself",
+        memcmp(reinterpret_cast<unsigned char *>(&il2) + offsetof(IntralevelData, next_level), overlap, sizeof(overlap)) == 0);
+
+    // This build: next_level and ensign_overrides hold only what they are for.
+    memset(reinterpret_cast<unsigned char *>(&il) + offsetof(IntralevelData, next_level), 0, sizeof(overlap));
+    il.next_level = 5;
+    il.ensign_overrides[9].lvnum = 3;
+    il.ensign_overrides[9].active = 1;
+    il.ensign_overrides[9].ensign_type = 2;
+    il.campaign_flags_more[2][1] = 1;
+    il.campaign_flags_more[3][7] = -5;
+    expect("progress with campaign_flags_more written", campaignprogress::Write(fs, "new.cid", &il, nullptr, 0));
+    memset(&il2, 0x55, sizeof(il2));
+    expect("progress with campaign_flags_more read", campaignprogress::Read(fs, "new.cid", &il2, &custom, &err) == SVR_Ok);
+    expect("a file with the field is read as written", memcmp(&il, &il2, sizeof(il)) == 0);
+}
+
 static void test_whole_files()
 {
     MemoryFileSystem fs;
@@ -137,6 +181,7 @@ int main()
 {
     test_high_scores();
     test_continue_files();
+    test_progress_campaign_flags_more();
     test_whole_files();
     test_keep_unreadable();
     printf("%d checks, %d failed\n", checks, fails);
