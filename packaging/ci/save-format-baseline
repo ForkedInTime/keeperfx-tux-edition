@@ -50,6 +50,17 @@
 # 64-bit layouts earlier Linux builds wrote. Accepted: the last break of its
 # kind, at upstream's design.
 
+# 2026-12-31: the fork's own field, not an upstream sync. 7fce9d117 gives the
+# campaign flags of players 5 to 8 IntralevelData.campaign_flags_more (saved,
+# not synced; older builds wrote them over next_level and the ensign overrides).
+# Upstream's policy check asks for a minor bump (17 -> 18); SAVE_FORMAT_MINOR
+# stays 17 on purpose. The minor is the team's numbering: a migration runs for
+# a file whose minor is <= its from_minor (save_migrate.cpp), so if this edition
+# wrote 1.18 and the team's own 1.18 came with a from_minor 17 migration, our
+# files would skip it. Readers accept any minor of their major, the field is
+# matched by name, and its migration tests whether the file has the field, not
+# the minor. Follow the team's minor at every sync; never raise it here.
+
 # HISTORY: THE RAW struct Game ERA
 # --------------------------------
 # Until 2026-10-19 a saved game was a raw dump of struct Game and the loader

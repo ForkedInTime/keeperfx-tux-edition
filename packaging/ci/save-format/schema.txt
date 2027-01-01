@@ -728,6 +728,7 @@ HighScore.name str [64] save,sync
 HighScore.score i32 - save,sync
 IntralevelData.bonuses_found u8 [6] save,sync
 IntralevelData.campaign_flags i32 [5][8] save,sync
+IntralevelData.campaign_flags_more i32 [4][8] save
 IntralevelData.continue_level u32 - save,sync
 IntralevelData.ensign_overrides struct:LevelEnsignOverride [64] save,sync
 IntralevelData.levels_completed u32 [110] save,sync
