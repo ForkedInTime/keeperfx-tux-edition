@@ -4,6 +4,103 @@ This tracks the changes in *this* fork on top of the KeeperFX team's `master`.
 Version numbers follow the engine build (`<major>.<minor>.<release>.<build>`), with
 `alpha` appended on the alpha channel and nothing appended on the stable one.
 
+## 1.4.0.6378 — 2026-12-31 — alpha
+
+**The KeeperFX team's new display settings, smoother creature loading, clearer sound in big fights and
+OpenGL fixes.** On top of stable 1.4.0.6332 and the 1.4.0.6328 alpha: the team's work from 17 to 31 December
+(twenty-three changes, one of them, #5679, already in stable 1.4.0.6331), this edition's fixes to it, and two
+older bugs fixed here: the gold rules of campaigns made for older versions, and Heroes' Journey's rewards.
+
+**From the team**
+- **Display settings:** `DISPLAY_MODE` (`WINDOWED`, `BORDERLESS`, `FULLSCREEN`, or `SPAN_ALL`, one window
+  across every monitor) and `RESOLUTION` take the place of `INGAME_RES` and `FRONTEND_RES`, and the menus,
+  movies and play share one window. An `INGAME_RES` is still read while neither new key is set. Alt+R steps
+  through `RESOLUTION`'s sizes in windowed and fullscreen mode; a borderless window is always the desktop's
+  size. The launcher has the new settings for this engine (below).
+- **Creatures load more smoothly** (their pictures on a thread of their own), the game no longer grows in
+  memory each time a level is loaded, and **big fights sound clearer**: with `SOUND_MIXING=BALANCED`, the
+  new default, copies of one sound share their volume (`UNLIMITED` plays each at full volume, `CLASSIC` at
+  most 100 sounds, dropping new ones when full).
+- **OpenGL:** the minimap draws its walls, neutral creatures get their outline, things that are not behind a
+  wall no longer get one, and no shadows are drawn over the abyss. A machine whose only OpenGL driver draws
+  on the processor (llvmpipe and the like, no graphics card driver) now uses the software renderer, as one
+  where OpenGL cannot start does; `-glallowcpu` keeps OpenGL there.
+- **Saved games record the names of mod sprites and icons,** so a game saved on this build keeps its
+  pictures when a later build or a mod adds sprites. It is an optional part of the file: the format stays
+  1.17.
+- **Campaign creatures from their files:** a creature with a `.cfg` in a campaign's creature folder is
+  registered even when the creature list does not name it.
+- **Maps:** a level can have several map zips (`map00001.zip` and `map00001.<name>.zip`); a map that fails
+  to load names the placements it is missing and goes back to the menu.
+- **Play:** prisoners can be dropped into an ally's prison or torture chamber, and gold into an ally's
+  treasure room; the battle and objective lists scroll with the wheel under the mouse; the horizontal scroll
+  wheel works; rubble matches the level's tileset; rocks no longer stick in the ceiling when they appear;
+  the "order creature" cheat no longer breaks possession.
+- **For map and mod makers:** a door can be made indestructible (`INDESTRUCTIBLE` in `trapdoor.cfg`), and a
+  command-line option given without its `-` is reported.
+
+**From this edition**
+- **`INGAME_RES=DESKTOP_FULL` stays real fullscreen**, as it has been here since August; the team's new
+  settings read it as the borderless window.
+- **Dropping a creature outside any room** is your own drop again. The team's ally-room change read the
+  keeper of the game's "no room" placeholder there, so a creature dropped on open ground could get the job
+  meant for prisoners, or none.
+- **Creatures a campaign's folders add are numbered as on Windows.** The team's change numbered them in the
+  order the folder lists its files, which differs between Linux and Windows where a name has an underscore
+  (`imp_lord.cfg` and `impa.cfg` swapped), and the numbers are what saves and network games carry.
+- **Heroes' Journey keeps its rewards.** Scripts can set campaign flags for the neutral player and `PLAYER4`
+  to `PLAYER6`, but the game had room for the first five players' only, so those flags were written over the
+  next level's number and the campaign map's level markers. Heroes' Journey keeps its rewards (the rods, a
+  trap, the bonus level) in `PLAYER5`'s: the rewards overwrote the markers, and each new level's markers
+  overwrote the rewards. The flags have their own place now, and saves, campaign progress and replays from
+  earlier builds bring theirs along. Found by the sanitizer pass; in the team's code too.
+- **Gold in campaigns made for older versions.** `GoldPerGoldBlock` and `GemEffectiveness`, in `rules.cfg`
+  and `SET_GAME_RULE`, did nothing since 1.3.0 moved a slab's gold to `terrain.cfg`: Tempest Keeper's gold
+  blocks held 1024 instead of 256, The Necromancer's gems gave 174 gold instead of 358, and Infernal Rift and
+  Abyss Guardians lost theirs the same way. Both work again and give what 1.2.0 gave (measured). A slab whose
+  gold a mod, campaign or level sets in its own `terrain.cfg` keeps it, so the three Abyss Guardians levels
+  that do play as they have since 1.3.0.
+- **Arch:** `keeperfx-tux-previous` writes an `INGAME_RES` into the kept engine's own copy of the settings,
+  because engines from before the new settings read no other key and open no screen without one; and the
+  upgrade message no longer says your saved games depend on the engine it keeps. Both matter from the next
+  stable on: the AUR carries stable only.
+- **Tests:** `tests/run.sh` builds and runs the team's tests through their CMake project, under the
+  sanitizers with `SANITIZE=1`.
+
+**Launcher**
+- **The new display settings.** On this engine the Graphics tab has one **Display mode** and up to three
+  sizes. Your `INGAME_RES` is written into the new keys first, the way the engine reads it, so a windowed
+  game does not come back borderless after the update, and it is written back if you return to the stable
+  engine. On the stable engine, Save keeps a resolution line its rows can't show (`ALL`, a fourth entry, a
+  word written by hand) unless you pick in that row.
+- **Arch:** without yay, paru or a terminal the launcher knows, the "new version available" box appears once
+  per version, not at every start.
+- **The Workshop copy of a campaign that comes with the game** is listed as a campaign on the Installed tab,
+  not as a map.
+
+**Compatibility.** Saves: format 1.17, as in stable 1.4.0.6331 and 1.4.0.6332 and the 1.4.0.6328 alpha. Games
+saved by those load here, and a game saved here loads in them (measured with 1.4.0.6331), with one exception:
+they read the new campaign flags above as 0, so a Heroes' Journey game saved here and continued on stable
+loses its rewards. Stable 1.4.0.6109 still can't open these saves. Campaign progress carries over the same
+way. Replays recorded by the build before this one play here. Multiplayer needs the same build on both sides,
+as always. **Alt+R:** a `keeperfx.cfg` whose `INGAME_RES` starts with `DESKTOP` (borderless at the desktop's
+size, as most are) still opens that way, but Alt+R no longer steps to the windowed sizes after it; pick
+**Windowed** in the launcher's Graphics tab for that. **Without a graphics card driver** the window opens for
+OpenGL, closes and reopens for the software renderer at every start, and `keeperfx.log` has two error lines
+and a warning about it; `RENDERER=SOFTWARE` skips the attempt.
+
+Checked on a build of this code (the engine is the same apart from its version), on hidden displays with no
+sound and multiplayer on a loopback-only network: the unit tests, the team's included, normal and under the
+sanitizers; every level start of the 14 campaigns that come with the game and of 43 Workshop downloads (661
+of 668; the same 7 fail on 1.4.0.6331, maps missing from two downloads, and no level changed); a player's 15
+real saves, written by 1.4.0.6021 to 1.4.0.6109, loaded and played; saves from 1.4.0.6331, from the build
+before and from this one loaded here, and one from here loaded by 1.4.0.6331; replays; long runs of three
+original levels and Heroes' Journey's levels; the menu and map-view checks (12/12); two players by direct
+connection (18 of 19, the one failure a false alarm of the check: its pictures show the right screen); every
+display setting, old and new, opening the window it should, and a resolution change on OpenGL drawing the new
+size; the software renderer taking over with no graphics card driver; and the 14 campaigns under
+AddressSanitizer and UndefinedBehaviorSanitizer with no memory error, the campaign-flag write above gone.
+
 ## 1.4.0.6332 — 2026-12-26 — stable
 
 **Replaces 1.4.0.6331 as the stable release, with a newer launcher.** The game is the 1.4.0.6331 engine,

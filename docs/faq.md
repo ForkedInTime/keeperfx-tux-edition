@@ -20,7 +20,10 @@ more slots than they have. The other way round is fine: games saved by 1.4.0.610
 the newer builds. So once you update from 1.4.0.6109, the games you save are for the new version; if you
 go back to 1.4.0.6109 (it is kept, see below), the saves you made before the update are where you left
 them, and those made since wait for the newer version. The builds from 1.4.0.6259 on, alpha and stable,
-read each other's saves, newer and older alike.
+read each other's saves, newer and older alike. One thing does not go back: from the 1.4.0.6378 alpha on,
+the flags a campaign keeps for the neutral player and `PLAYER4` to `PLAYER6` have a place of their own in
+saves and campaign progress (Heroes' Journey keeps its rewards in `PLAYER5`'s), and older builds read them
+as 0.
 
 In practice: a campaign tells you it needs the latest alpha, you switch to alpha, play it, then
 switch back to stable — and your stable saves are exactly where you left them. What you cannot do,

@@ -31,8 +31,8 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
 > | 🐧 | **Ready-to-run Linux builds** — one-file AppImage, Flatpak, and an Arch/AUR package, plus the native Qt launcher (upstream ships source only — no Linux binary in any release) | the whole platform |
 > | 🧹 | **Linux-only source** — every Windows-only file and `#ifdef _WIN32` branch is stripped from the team's code before it is merged (281 files, ~101,000 lines at the switch), [proven](../packaging/linux-only/README.md) not to change what Linux compiles; a guard workflow keeps it from coming back | the whole tree |
 > | 🧮 | **64-bit & Windows-assumption fixes** — the game was written for 32-bit Windows: level-script argument slots, the software rasteriser's carries (creature shadows), signed game-turn arithmetic, movie-recorder and high-score file layouts, campaign progress and save titles written by earlier Linux builds, the light table in saved games, 64-bit config flags (the hand's), a network timeout; plus mod files in any letter case, `\` paths, Korean code page 949, an API-server SIGPIPE | ~20 fixes |
-> | 🛡️ | **Correctness & security hardening** — a multi-agent Linux audit (out-of-bounds writes from crafted maps/mods, union byte-aliasing, format-string bugs) plus a standing sanitizer pass (AddressSanitizer and UndefinedBehaviorSanitizer) that found six memory faults upstream has shipped since as far back as 2008, static analysis and valgrind runs (a heap overflow in map-script fills, mods that froze the game, a leak on every level start), map scripts that read files but cannot change them, run bytecode or call native code, script commands that wrote outside their tables for a wildcard or misspelt creature name, and chat and replays that can no longer act on your machine | ~60 fixes |
-> | 🎮 | **Gameplay bugs found in players' games** — workers quitting a room they cross or step off, endless scavenger re-enrolment, imps and the computer repeating trips that cannot succeed, trap-crate and hatchery counts, rebirth, doors, explosions, abyss kills, the Call to Arms charge bar, script commands that missed the creatures already on the map, replays that fell a turn behind after a save, creatures choosing steps from leftover memory, saves on levels that bring their own config files, treasure rooms with modded gold settings, keepers a map hands back to their players, and spells held on the map priced by the hold | ~30 fixes |
+> | 🛡️ | **Correctness & security hardening** — a multi-agent Linux audit (out-of-bounds writes from crafted maps/mods, union byte-aliasing, format-string bugs) plus a standing sanitizer pass (AddressSanitizer and UndefinedBehaviorSanitizer) that found seven memory faults upstream has shipped since as far back as 2008, static analysis and valgrind runs (a heap overflow in map-script fills, mods that froze the game, a leak on every level start), map scripts that read files but cannot change them, run bytecode or call native code, script commands that wrote outside their tables for a wildcard or misspelt creature name, and chat and replays that can no longer act on your machine | ~60 fixes |
+> | 🎮 | **Gameplay bugs found in players' games** — workers quitting a room they cross or step off, endless scavenger re-enrolment, imps and the computer repeating trips that cannot succeed, trap-crate and hatchery counts, rebirth, doors, explosions, abyss kills, the Call to Arms charge bar, script commands that missed the creatures already on the map, replays that fell a turn behind after a save, creatures choosing steps from leftover memory, saves on levels that bring their own config files, treasure rooms with modded gold settings, keepers a map hands back to their players, spells held on the map priced by the hold, and the gold rules of campaigns made for older versions | ~30 fixes |
 > | 💥 | **Crash fixes** — ultrawide creature-possession, UTF-8 fonts, campaign scripts, clean exit, case-sensitive audio, the startup error dialog without libXrandr, Lua errors that closed the game, Lua's shutdown at a level change, Must Obey in a game saved by an earlier version, a damaged sprite file at start, the creature-list corruption **root-fixed** | ~10 fixes |
 > | ⚡ | **Performance** — frame pacing matched to your monitor, cached parchment map view, per-turn CPU busy-spin, sprite/text blit, GUI hot paths, cached instant-load Workshop | 8 wins |
 > | 🎨 | **Graphics & audio** — upstream's OpenGL renderer built into the Linux binary and made the default (software when OpenGL cannot start), full sharpness on a scaled desktop, front-end movies in any codec and in full colour on either renderer, your own music in any filenames and any of OGG/FLAC/WAV/MP3, a real window icon and desktop identity on X11 *and* Wayland, artwork (and the game's text) regenerated from upstream's sources on every build | 6 items |
@@ -40,7 +40,7 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
 > | 🧰 | **Launcher & tooling** — in-launcher Workshop browser + Installed manager, Mod Manager, Play ▾ menu, built-in updater with **separate stable and alpha channels**, side-by-side log viewer, the last five game logs kept, your own notes in `keeperfx.cfg` kept, a Replays window that finds the replays, crash reports that stay on your computer, saves backed up before an update, music download + recovery, single-instance lock, weekly sync bot, a weekly Arch library watch, a daily check for the team's later fixes to anything taken early | 17+ items |
 >
 > <sub>Count it yourself: `git log --oneline --no-merges --invert-grep --grep='^Linux-Snapshot-Of:' upstream/master..HEAD`
-> — 559 commits on top of the team's master, snapshot commits excluded; 24 of them are the team's own fixes, taken ahead of a
+> — 570 commits on top of the team's master, snapshot commits excluded; 24 of them are the team's own fixes, taken ahead of a
 > sync, and keep their authors. The sections below are the line items.</sub>
 
 ## Every change, area by area
@@ -66,10 +66,21 @@ Wine, and the Linux-specific fixes, hardening and performance work below.
   would greet a machine without it on every start; here it is a line in the log, naming
   `RENDERER=SOFTWARE` to skip the attempt. Their change also switched on OpenGL's slower debug mode in
   any build without `NDEBUG`, which this edition's builds are (they keep their internal checks on); here
-  it is only on with `-gldebug`. The launcher moves a config that still has the old shipped `SOFTWARE` default to `OPENGL`
+  it is only on with `-gldebug`. Since the team's change of 31 December, an OpenGL driver that draws on the
+  processor (llvmpipe and the like, on a machine without a graphics card driver) counts as one where OpenGL
+  cannot start, and `-glallowcpu` keeps OpenGL on it. The launcher moves a config that still has the old shipped `SOFTWARE` default to `OPENGL`
   once; a choice made after that is kept. It replaces the fork's own GPU present layer from June (8-bit
   frame uploaded, palette applied in a shader), which had no place in upstream's new renderer architecture;
   the software path presents through SDL exactly as upstream's does.
+- **The team's new display settings, with this edition's fullscreen.** The team's December rework puts
+  `DISPLAY_MODE` (windowed, borderless, fullscreen, or one window across every monitor) and `RESOLUTION` in
+  place of `INGAME_RES`, and still reads an `INGAME_RES` while neither new key is set. It read `DESKTOP_FULL`,
+  real fullscreen at the desktop's size here since August, as the borderless window; here it stays
+  fullscreen. The launcher writes your `INGAME_RES` into the new keys before the new defaults go in, so a
+  windowed game does not come back borderless after the update, and writes them back for the stable engine.
+  And `keeperfx-tux-previous`, which plays an engine kept from before an update, writes an `INGAME_RES` into
+  that engine's own copy of the settings: those engines read no other key, and without one they open no
+  screen at all.
 - **Front-end movies in any codec, in full colour.** The intro, logo stings and outro are not limited
   to 8-bit Smacker: anything ffmpeg decodes plays, in full colour on either renderer, scaled smoothly to
   the screen. Upstream's present API takes 8-bit images only, so the
@@ -336,6 +347,20 @@ first.)
   is exactly what the room's hoards may hold, so with modded gold settings an imp no longer carries gold
   from one full hoard to the next for ever; mods that name the `gold_slabs_div2` capacity, which the team
   removed, keep it; and loose gold is gathered into the last space before the room counts as full.
+- **Gold in campaigns made for older versions.** Since 1.3.0 a gold block's gold and a gem's share come
+  from `terrain.cfg`, and the rules `GoldPerGoldBlock` and `GemEffectiveness`, which campaigns made before
+  then use, did nothing, without a word: Tempest Keeper's gold blocks held 1024 instead of 256, The
+  Necromancer's gems gave 174 gold instead of 358, and Infernal Rift and Abyss Guardians set theirs the same
+  way. Both rules work again, in `rules.cfg` and in `SET_GAME_RULE`, and give what 1.2.0 gave (measured on
+  Tempest Keeper, The Necromancer and Infernal Rift). A slab whose gold a mod, a campaign or a level sets in
+  its own `terrain.cfg` keeps that value: Abyss Guardians moved three of its levels to it, and they play as
+  they have since 1.3.0.
+- **After the team's late-December changes:** a creature dropped outside any room read the keeper of the
+  game's "no room" placeholder as the room's owner, so it could get the job meant for prisoners, or none
+  (the team's change lets you drop prisoners into an ally's prison); and the creatures a campaign's folders
+  add were numbered in the order the folder lists its files, which differs between Linux and Windows where
+  a name has an underscore, so a save moved between the two swapped them (`imp_lord.cfg` and `impa.cfg`, for
+  one). A drop outside a room is your own drop again, and those creatures are numbered as on Windows.
 - **Levels with their own config files:** loading a save on one read the campaign's rules, objects and
   slabs instead of the level's (Pandaemonium level 4 fired its final assault on the reload) — the
   team's fix, taken ahead of a sync. A level's own tile set inside a mod was looked for under the wrong
@@ -392,13 +417,18 @@ first.)
   script fills a large area, mods that froze the game at load (a 256th room type) or hung first-person
   digging, room teardown and route lookups that trusted corrupt data, and a memory leak on every level
   start in the TOML parser, which the sanitizer pass now covers too.
-- **Six memory faults found by our sanitizer pass** — the engine builds under AddressSanitizer and
+- **Seven memory faults found by our sanitizer pass** — the engine builds under AddressSanitizer and
   UndefinedBehaviorSanitizer, and every campaign is run through it before a stable release. Its first
   runs caught an array overflow on every game start, out-of-bounds reads on every level load and script
   parse, and a C++ destructor fault on every retired sound message; later ones a read before the start
   of the session list on every lobby update of a multiplayer host, and a log path that wrote one byte
   past its buffer when the game folder's path had a particular length. Inherited faults dating from
-  2008 to 2025, all still present upstream.
+  2008 to 2025, all still present upstream. The seventh, in December: campaign flags for the neutral player
+  and `PLAYER4` to `PLAYER6` were written past their table, over the next level's number and the campaign
+  map's level markers. Heroes' Journey keeps its rewards (the rods, a trap, the bonus level) in `PLAYER5`'s,
+  so the rewards overwrote the markers and each new level's markers overwrote the rewards. Those flags have
+  their own place now, and saves, campaign progress and replays from earlier builds bring theirs along; an
+  older build reads them as 0. Still present upstream too.
 - **A damaged sprite file no longer crashes the game at start.** A sprite sheet's index (`.tab`) lists where
   each picture starts in its data (`.dat`), and an index pointing past the end of its data crashed the game
   before the menu (measured). It is refused now, and `keeperfx.log` names the file. The team's December

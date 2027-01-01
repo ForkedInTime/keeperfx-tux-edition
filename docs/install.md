@@ -176,9 +176,10 @@ which is built against them. Anywhere else, the AppImage carries every one of th
   library (glibc 2.39) is newer than what 22.04 and earlier provide — the binaries simply won't start on
   them. Older systems must [build from source](development.md#build-from-source) instead.
 - An OpenGL 3.3-capable GPU for the default renderer (`RENDERER=OPENGL`): any graphics card or integrated
-  GPU from the last decade. Where OpenGL cannot start (an old GPU, a VM, a broken driver), the game switches
-  to the software renderer on its own, says so in `keeperfx.log`, and runs; `RENDERER=SOFTWARE` skips the
-  attempt.
+  GPU from the last decade. Where OpenGL cannot start (an old GPU, a VM, a broken driver, and from the
+  1.4.0.6378 alpha on a driver that draws on the processor, such as llvmpipe), the game switches to the
+  software renderer on its own, says so in `keeperfx.log`, and runs; `RENDERER=SOFTWARE` skips the
+  attempt, and `-glallowcpu` keeps OpenGL on a driver that draws on the processor.
 - The system's own graphics (OpenGL, X11), sound (ALSA) and font (fontconfig, fribidi) libraries. Every
   desktop install has them; the AppImage leaves these to the host on purpose, so a bare container or a
   server image will not do.

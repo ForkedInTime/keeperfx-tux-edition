@@ -66,6 +66,10 @@ So the Linux-only filter removes the whole CMake tree, with vcpkg, the MinGW too
 team's macOS platform files, which have a `main()` of their own and are built by their CMake on Apple only. `linux.mk` is the build — CI, the
 AppImage, the Flatpak and the AUR package all use it — and the weekly sync now keeps its source list current
 by itself: sources the team adds or deletes are added to or dropped from it in the sync's own merge commit.
+The one CMake project kept is the team's tests in `tests/` (a single project since their December change):
+`tests/run.sh` configures it against the system's SDL3 headers, so CMake downloads nothing, builds it and
+runs it with `ctest`; `SANITIZE=1 tests/run.sh` runs it under AddressSanitizer and UndefinedBehaviorSanitizer
+(without the alignment check, which the packed save structs trip in every build).
 
 None of that is a criticism of upstream: KeeperFX is a Windows project and their CMake serves their
 platform. If it ever becomes the better way to build this edition, bringing it back is one deleted line in
